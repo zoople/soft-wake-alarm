@@ -2,13 +2,15 @@
 (function (root) {
   'use strict';
 
-  var APP_VERSION = '0.4.0'; // keep in sync with versionName in app/build.gradle
+  var APP_VERSION = '0.5.0'; // keep in sync with versionName in app/build.gradle
   var MIN = 60000;
 
   var DEFAULTS = {
     rampMin: 10,          // minutes of soft wake before the alarm time
     sound: 'birds',       // 'birds' | 'realbirds' | 'station' | 'tunes' | 'random'
     gradient: ['#1b2a4e', '#b0587f', '#ffd27f'], // wake-screen background when no image is chosen (2 or 3 colours)
+    torch: false,         // ramp the phone's torch up with the wake-up (Android only)
+    showStats: true,      // show the Volume / Brightness / Torch bars on the wake screen
     stationId: 'indiepop',
     tune: 'random',       // 'random' | 'acoustic' | 'synth' | 'piano'
     snoozeMin: 10,

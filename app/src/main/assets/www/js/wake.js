@@ -132,6 +132,7 @@
   }
 
   /* ---- ramp ---- */
+  var torchMax = (S.torch && Native && Native.torchLevels) ? Native.torchLevels() : 0; // 0 = off / no torch on this phone
   var dim = $('dim');
   function tick() {
     if (state.ended) return;
@@ -143,7 +144,14 @@
     radio.setLevel(v);
     $('mVol').style.width = Math.round(f * 100) + '%'; $('mVolT').textContent = Math.round(f * 100) + '%';
     $('mBri').style.width = Math.round(br * 100) + '%'; $('mBriT').textContent = Math.round(br * 100) + '%';
-    var hideM = f >= 1 || state.shift; $('meters').hidden = hideM; doc.body.className = hideM ? 'nometers' : ''; // not needed once at 100% or in radio mode
+    /* torch: ramps with the screen brightness. In radio mode (Shift) the person is awake, so it goes off. */
+    if (torchMax > 0) {
+      var tl = state.shift ? Native.setTorch(0) : Native.setTorch(f);
+      $('mTorRow').hidden = false;
+      if (torchMax > 1) { $('mTor').style.width = Math.round(tl / torchMax * 100) + '%'; $('mTorT').textContent = Math.round(tl / torchMax * 100) + '%'; }
+      else { $('mTor').style.width = tl ? '100%' : '0%'; $('mTorT').textContent = tl ? 'On' : 'Off'; }
+    }
+    var hideM = S.showStats === false || f >= 1 || state.shift; $('meters').hidden = hideM; doc.body.className = (hideM ? 'nometers' : '') + (torchMax > 0 ? ' torch' : ''); // optional; not needed once at 100% or in radio mode
     birdsReal.setLevel(v);
   }
   if (Native) Native.maxVolume();
@@ -156,6 +164,7 @@
   function stopAll() {
     clearInterval(rampTimer); clearInterval(quoteTimer); clearTimeout(state.shiftTimer);
     engine.stop(); radio.stop(); birdsReal.stop();
+    if (torchMax > 0) Native.setTorch(0);
   }
   function finish(kind, text) {
     if (state.ended) return;

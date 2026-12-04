@@ -19,6 +19,8 @@
     maxVolume: function () { call('maxVolume'); },
     finish: function () { call('finish'); },
     launchWake: function (start, end, hard) { call('launchWake', JSON.stringify({ start: start, end: end, hard: !!hard })); },
+    torchLevels: function () { return 0; },            // no torch control on iOS 9
+    setTorch: function () { return 0; },
     permStatus: function () { return '{}'; },
     openPerm: function () {}
   };

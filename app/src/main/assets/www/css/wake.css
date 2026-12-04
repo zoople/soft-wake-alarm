@@ -69,3 +69,9 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 #ovShift .btnrow button { flex: 1; margin: 0; padding: 13px 8px; font-size: 17px; }
 #ovShift .btnrow button.primary { flex: 2; }
 @media (max-height: 420px) { #ovShift h2 { display: none; } #ovShift .btnrow button { padding: 9px 8px; font-size: 15px; } }
+#meters .m[hidden] { display: none; }
+
+/* with the torch bar the stats box is taller: give the quote more clearance */
+.torch #quoteWrap { padding-top: 80px; }
+.torch.nometers #quoteWrap { padding-top: 24px; }
+@media (orientation: landscape) { .torch #quoteWrap { padding-top: 86px; } .torch.nometers #quoteWrap { padding-top: 14px; } }

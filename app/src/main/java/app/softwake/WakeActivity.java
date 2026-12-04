@@ -82,6 +82,7 @@ public class WakeActivity extends Activity {
     @Override
     protected void onDestroy() {
         bridge.restoreVolume();
+        bridge.torchOff();
         if (wl != null && wl.isHeld()) wl.release();
         if (web != null) {
             web.loadUrl("about:blank");

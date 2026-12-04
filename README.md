@@ -3,7 +3,7 @@
 A soft-wake alarm for Android. Instead of firing at the alarm time, it begins **N minutes earlier** (default 10)
 and ramps **volume and screen brightness together** from near-zero to 100%, so a dark room brightens like a sunrise.
 
-**Version 0.4.0**
+**Version 0.5.0**
 
 ## How it behaves
 
@@ -20,6 +20,8 @@ and ramps **volume and screen brightness together** from near-zero to 100%, so a
 - Volume starts near silent and rises on an equal-dB curve, reaching 100% exactly at the alarm time. The whole ramp is scheduled
   on the audio thread, so a screen change or throttled page can't cause a catch-up jump. The wake screen shows live **Volume** and
   **Brightness** bars, and in Shift a corner label shows when it will turn off.
+- Torch (optional, Android): the phone's torch ramps 0% to 100% with the screen. Phones with brightness steps (Android 13+, hardware-dependent) brighten smoothly; others only switch on at 50%. It goes off when you open Shift. Untested on a real phone*.
+- Setting to show/hide the Volume / Brightness / Torch bars (they also hide at 100% and in radio mode).
 - Settings: choose 2 or 3 colours for the wake-screen gradient (used when no image is chosen).
 - Shift radio picker fits any phone screen (compact rows; the list scrolls if it ever overflows).
 - K-LOVE and K-LOVE Eras logos are bundled in the app (`img/stations/`), supplied by the user; they show with no internet.

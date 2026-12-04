@@ -111,6 +111,19 @@
     $('tune').value = S.tune; $('tune').onchange = function () { S.tune = $('tune').value; persistSettings(); };
   })();
 
+  /* ---- wake-up extras: torch and stats display ---- */
+  (function () {
+    var tOn = $('torchOn'), hint = $('torchHint'), sOn = $('showStats'), n = 0;
+    if (Native && Native.torchLevels) { try { n = Native.torchLevels(); } catch (e) { n = 0; } }
+    tOn.checked = !!S.torch && n > 0;
+    if (n > 1) hint.textContent = 'Smooth: this phone\u2019s torch has ' + n + ' brightness levels, so it brightens in ' + n + ' steps.';
+    else if (n === 1) hint.textContent = 'This phone\u2019s torch has no brightness levels (on/off only), so it switches on when the ramp passes 50%.';
+    else { tOn.disabled = true; hint.textContent = Native ? 'No torch found on this phone.' : 'The torch works in the Android app only.'; }
+    tOn.onchange = function () { S.torch = tOn.checked; persistSettings(); };
+    sOn.checked = S.showStats !== false;
+    sOn.onchange = function () { S.showStats = sOn.checked; persistSettings(); };
+  })();
+
   /* ---- background gradient ---- */
   (function () {
     var g1 = $('g1'), g2 = $('g2'), g3 = $('g3'), on = $('g3on'), prev = $('gradPrev');

@@ -7,6 +7,8 @@ import android.app.NotificationManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraManager;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
@@ -55,6 +57,66 @@ public class Bridge {
         });
     }
 
+    /* ---- torch (flashlight) ----
+       torchMax: 0 = no torch, 1 = on/off only, >1 = number of brightness steps (Android 13+ on supporting phones). */
+    private CameraManager cam;
+    private String torchId;
+    private int torchMax = -1;
+    private int torchNow = 0;
+
+    private synchronized void torchInit() {
+        if (torchMax >= 0) return;
+        torchMax = 0;
+        try {
+            cam = (CameraManager) act.getSystemService(Context.CAMERA_SERVICE);
+            for (String id : cam.getCameraIdList()) {
+                CameraCharacteristics cc = cam.getCameraCharacteristics(id);
+                Boolean flash = cc.get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                Integer facing = cc.get(CameraCharacteristics.LENS_FACING);
+                if (flash != null && flash && facing != null && facing == CameraCharacteristics.LENS_FACING_BACK) {
+                    torchId = id;
+                    torchMax = 1;
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        Integer m = cc.get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL);
+                        if (m != null && m > 1) torchMax = m;
+                    }
+                    break;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    @JavascriptInterface
+    public int torchLevels() {
+        torchInit();
+        return torchMax;
+    }
+
+    /** f is 0..1. Returns the level actually set (0 = off). Phones without brightness steps switch on at f >= 0.5. */
+    @JavascriptInterface
+    public synchronized int setTorch(float f) {
+        torchInit();
+        if (torchMax <= 0) return 0;
+        int level;
+        if (f <= 0.02f) level = 0;
+        else if (torchMax > 1) level = Math.max(1, Math.min(torchMax, Math.round(f * torchMax)));
+        else level = f >= 0.5f ? 1 : 0;
+        if (level == torchNow) return level;
+        try {
+            if (level == 0) cam.setTorchMode(torchId, false);
+            else if (torchMax > 1 && Build.VERSION.SDK_INT >= 33) cam.turnOnTorchWithStrengthLevel(torchId, level);
+            else cam.setTorchMode(torchId, true);
+            torchNow = level;
+        } catch (Exception ignored) {
+        }
+        return torchNow;
+    }
+
+    void torchOff() {
+        if (torchMax > 0 && torchNow != 0) setTorch(0f);
+    }
+
     @JavascriptInterface
     public void maxVolume() {
         AudioManager am = (AudioManager) act.getSystemService(Context.AUDIO_SERVICE);
@@ -86,6 +148,7 @@ public class Bridge {
     @JavascriptInterface
     public void finish() {
         restoreVolume();
+        torchOff();
         act.runOnUiThread(new Runnable() {
             public void run() {
                 NotificationManager nm =

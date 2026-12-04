@@ -3,7 +3,7 @@
 A soft-wake alarm for Android. Instead of firing at the alarm time, it begins **N minutes earlier** (default 10)
 and ramps **volume and screen brightness together** from near-zero to 100%, so a dark room brightens like a sunrise.
 
-**Version 0.1.0**
+**Version 0.2.0**
 
 ## How it behaves
 

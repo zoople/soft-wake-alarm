@@ -3,7 +3,7 @@
 #import <MediaPlayer/MediaPlayer.h>
 #import <notify.h>
 
-#define SW_VERSION "0.1.0"
+#define SW_VERSION "0.2.0"
 // Darwin notification the SpringBoard tweak listens for: wake the screen and bring this app to the front.
 #define SW_WAKE_NOTIFICATION "app.softwake.wake"
 

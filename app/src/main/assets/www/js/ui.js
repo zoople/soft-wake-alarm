@@ -98,6 +98,15 @@
       r[k].checked = r[k].value === S.sound;
       r[k].onchange = function () { if (this.checked) { S.sound = this.value; persistSettings(); } };
     }
+    /* Real recordings are only offered when files are actually bundled; otherwise say so instead of quietly playing synth birds. */
+    var haveReal = !!(root.SW_BIRD_FILES && root.SW_BIRD_FILES.length), rb = null;
+    for (k = 0; k < r.length; k++) if (r[k].value === 'realbirds') rb = r[k];
+    if (rb && !haveReal) {
+      rb.disabled = true; rb.checked = false;
+      rb.parentNode.appendChild(doc.createTextNode(' \u2014 not available: no recordings are installed in this build'));
+      rb.parentNode.style.opacity = '0.55';
+      if (S.sound === 'realbirds') { S.sound = 'birds'; persistSettings(); for (k = 0; k < r.length; k++) r[k].checked = r[k].value === 'birds'; }
+    }
     sel.value = S.stationId; sel.onchange = function () { S.stationId = sel.value; persistSettings(); };
     $('tune').value = S.tune; $('tune').onchange = function () { S.tune = $('tune').value; persistSettings(); };
   })();

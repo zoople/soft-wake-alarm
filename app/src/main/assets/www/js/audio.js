@@ -431,49 +431,62 @@
     if (this.el) { this.el.onerror = null; this.el.onended = null; this.el.pause(); this.el.removeAttribute('src'); try { this.el.load(); } catch (e) {} this.el = null; }
   };
 
-  /* ---- real bird recordings (pre-recorded files, so no synthesis artefacts) ----
-     Plays bundled files back to back in random order through an <audio> element at the ramped volume.
-     onState('playing') once audio is running, 'failed' if there are no files or none will load. */
-  function RealBirds() { this.el = null; this.level = 1; this.order = []; this.i = 0; this.files = []; this.stopped = true; this.timer = null; }
+  /* ---- real bird calls (pre-recorded single calls, so no synthesis artefacts) ----
+     Plays random calls from the list, one at a time with random gaps (and now and then a second bird joining in),
+     each at a slightly different volume, all scaled by the ramped level. A call never repeats back to back.
+     only = list of URLs to use instead of all downloaded calls; once = play a single call and stop (preview).
+     onState('playing') once a call is audible, 'failed' if none will load. */
+  function RealBirds() { this.els = []; this.level = 1; this.files = []; this.stopped = true; this.timer = null; this.watch = null; this.last = ''; }
   RealBirds.prototype.available = function () { return !!(root.SW_BIRD_FILES && root.SW_BIRD_FILES.length); };
-  RealBirds.prototype.play = function (level, onState, only) {
+  RealBirds.prototype.play = function (level, onState, only, once) {
     var self = this, started = false, errors = 0;
     this.stop();
     this.stopped = false; this.level = level;
     this.files = (only || root.SW_BIRD_FILES || []).slice();
     if (!this.files.length) { onState('failed'); return; }
-    function shuffle() {
-      var a = [], k, j, t;
-      for (k = 0; k < self.files.length; k++) a.push(self.files[k]);
-      for (k = a.length - 1; k > 0; k--) { j = Math.floor(Math.random() * (k + 1)); t = a[k]; a[k] = a[j]; a[j] = t; }
-      self.order = a; self.i = 0;
+    function pick() {
+      var f, tries = 0;
+      do { f = self.files[Math.floor(Math.random() * self.files.length)]; tries++; } while (f === self.last && self.files.length > 1 && tries < 8);
+      self.last = f; return f;
     }
-    function next() {
+    function gap(min, max) { return min + Math.random() * (max - min); }
+    function call(isExtra) {
       if (self.stopped) return;
-      if (self.i >= self.order.length) shuffle();
-      var el = new root.Audio();
-      self.el = el;
-      el.volume = Math.max(0, Math.min(1, self.level));
-      el.onplaying = function () { clearTimeout(self.timer); if (!started) { started = true; onState('playing'); } errors = 0; };
-      el.onended = function () { next(); };
+      var el = new root.Audio(), fn = pick(), gain = 0.55 + Math.random() * 0.45;
+      el._gain = gain;
+      self.els.push(el);
+      el.volume = Math.max(0, Math.min(1, self.level * gain));
+      el.onplaying = function () { clearTimeout(self.watch); if (!started) { started = true; onState('playing'); } errors = 0; };
+      function done() {
+        var k = self.els.indexOf(el); if (k >= 0) self.els.splice(k, 1);
+        el.onended = el.onerror = el.onplaying = null;
+      }
+      el.onended = function () { done(); if (!isExtra && !once) schedule(); };
       el.onerror = function () {
-        clearTimeout(self.timer);
-        errors++;
-        if (errors >= self.files.length) { if (!started) onState('failed'); return; }
-        next();
+        done(); errors++;
+        if (errors >= self.files.length * 2 && !started) { self.stop(); onState('failed'); return; }
+        if (!isExtra && !once) schedule(0.3);
       };
-      var fn = self.order[self.i++]; el.src = /^[a-z]+:/i.test(fn) ? fn : 'audio/birds/' + fn; // full file:// URL when downloaded
+      el.src = /^[a-z]+:/i.test(fn) ? fn : 'audio/birds/' + fn; // full file:// URL when downloaded
       var p = el.play();
       if (p && p.catch) p.catch(function () {});
-      clearTimeout(self.timer);
-      if (!started) self.timer = setTimeout(function () { if (!started && !self.stopped) { self.stop(); onState('failed'); } }, 6000);
+      if (!isExtra && !once && Math.random() < 0.25) self.timer2 = setTimeout(function () { call(true); }, gap(600, 2500)); // a second bird joins
     }
-    shuffle(); next();
+    function schedule(sec) {
+      clearTimeout(self.timer);
+      self.timer = setTimeout(function () { call(false); }, (sec === undefined ? gap(1200, 6500) : sec * 1000));
+    }
+    call(false);
+    this.watch = setTimeout(function () { if (!started && !self.stopped) { self.stop(); onState('failed'); } }, 8000);
   };
-  RealBirds.prototype.setLevel = function (v) { this.level = v; if (this.el) this.el.volume = Math.max(0, Math.min(1, v)); };
+  RealBirds.prototype.setLevel = function (v) {
+    this.level = v;
+    for (var k = 0; k < this.els.length; k++) this.els[k].volume = Math.max(0, Math.min(1, v * (this.els[k]._gain || 1)));
+  };
   RealBirds.prototype.stop = function () {
-    this.stopped = true; clearTimeout(this.timer);
-    if (this.el) { this.el.onerror = null; this.el.onended = null; this.el.onplaying = null; this.el.pause(); this.el.removeAttribute('src'); try { this.el.load(); } catch (e) {} this.el = null; }
+    this.stopped = true; clearTimeout(this.timer); clearTimeout(this.timer2); clearTimeout(this.watch);
+    var els = this.els; this.els = [];
+    for (var k = 0; k < els.length; k++) { var el = els[k]; el.onerror = null; el.onended = null; el.onplaying = null; el.pause(); el.removeAttribute('src'); try { el.load(); } catch (e) {} }
   };
 
   root.SW_AUDIO = {

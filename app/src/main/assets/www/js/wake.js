@@ -100,7 +100,7 @@
   function startRealBirds() {
     state.sound = 'realbirds';
     birdsReal.play(state.level || SW.VOL_MIN, function (st) {
-      if (st === 'failed' && !state.ended) { birdsReal.stop(); if (!engine.ctx) startEngine('birds'); } // no recordings / unreadable: synth birds
+      if (st === 'failed' && !state.ended) { birdsReal.stop(); if (!engine.ctx) startEngine('birds'); } // no calls / unreadable: synth birds
     });
   }
   function resolveSound() {

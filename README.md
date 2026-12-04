@@ -3,7 +3,7 @@
 A soft-wake alarm for Android. Instead of firing at the alarm time, it begins **N minutes earlier** (default 10)
 and ramps **volume and screen brightness together** from near-zero to 100%, so a dark room brightens like a sunrise.
 
-**Version 0.6.1**
+**Version 0.7.0**
 
 ## How it behaves
 
@@ -14,9 +14,10 @@ and ramps **volume and screen brightness together** from near-zero to 100%, so a
 - Wake screen: your image, with a cycling quote on top. **No stop button.**
   - **Shift**: pick one of six radio stations (no code), then **Ready for the day** stops everything. Shift auto-ends after 1 hour.
   - **Snooze**: shows an 8-digit code you must type; then 10 more minutes at 100% volume and brightness.
-- Alarm sounds: synthesised birds, **real bird recordings**, a radio station, one of three generated tunes (acoustic, soft synth pop,
-  piano and bells), or **Random** (a different one each morning). If a station can't be reached, or no recordings are bundled,
+- Alarm sounds: synthesised birds, **real bird calls**, a radio station, one of three generated tunes (acoustic, soft synth pop,
+  piano and bells), or **Random** (a different one each morning). If a station can't be reached, or no bird calls are downloaded,
   it falls back to a generated sound.
+- Real bird calls: a library of 17 short single calls (rooster, blue jay, mockingbird, wren, meadowlark, swallows, pigeon and more; 0.6 to 30 s each, CC0 from the Internet Archive). The phone downloads them once (about 4 MB; Settings > Real bird calls), then plays random calls with random gaps, sometimes a second bird joining, each at a slightly different volume under the ramp. Each can be previewed or switched off. Clips were chosen from their titles; nobody has listened to them yet.
 - Volume starts near silent and rises on an equal-dB curve, reaching 100% exactly at the alarm time. The whole ramp is scheduled
   on the audio thread, so a screen change or throttled page can't cause a catch-up jump. The wake screen shows live **Volume** and
   **Brightness** bars, and in Shift a corner label shows when it will turn off.

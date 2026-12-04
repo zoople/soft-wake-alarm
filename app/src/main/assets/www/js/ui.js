@@ -111,33 +111,33 @@
     rb.disabled = !have;
     note = rb.parentNode.querySelector('.rbnote');
     if (!note) { note = doc.createElement('span'); note.className = 'rbnote'; rb.parentNode.appendChild(note); }
-    note.textContent = have ? '' : ' \u2014 not available (see Real bird recordings below)';
+    note.textContent = have ? '' : ' \u2014 not available (see Real bird calls below)';
     rb.parentNode.style.opacity = have ? '' : '0.55';
     if (!have && S.sound === 'realbirds') { S.sound = 'birds'; persistSettings(); for (k = 0; k < r.length; k++) r[k].checked = r[k].value === 'birds'; }
   }
   function renderBirds() {
     var st = root.SW_BIRDS.refresh(), n = st.files.length, total = root.SW_BIRDS.sources.length, txt;
-    if (!st.native) txt = 'Downloading recordings works in the Android app only.';
+    if (!st.native) txt = 'Downloading bird calls works in the Android app only.';
     else if (st.busy) txt = 'Downloading\u2026 ' + st.percent + '%' + (st.current ? ' (' + st.current + ')' : '');
-    else if (n === 0) txt = 'No recordings on this phone yet.';
-    else txt = n + ' of ' + total + ' recordings ready.' + (root.SW_BIRD_FILES.length ? ' Real birds is available.' : ' All are switched off below, so Real birds is unavailable.');
+    else if (n === 0) txt = 'No bird calls on this phone yet.';
+    else txt = n + ' of ' + total + ' calls ready.' + (root.SW_BIRD_FILES.length ? ' Real birds is available.' : ' All are switched off below, so Real birds is unavailable.');
     if (st.error && !st.busy) txt += ' Problem: ' + st.error;
     $('birdsStatus').textContent = txt;
     $('birdsTrack').hidden = !st.busy; $('birdsBar').style.width = st.percent + '%';
     $('birdsGet').disabled = !st.native || st.busy || n >= total;
-    $('birdsGet').textContent = n > 0 && n < total ? 'Download the rest' : 'Download recordings';
+    $('birdsGet').textContent = n > 0 && n < total ? 'Download the rest' : 'Download bird calls';
     $('birdsDel').disabled = !st.native || st.busy || n === 0;
     applyRealBirdsOption(st);
     if (!st.busy) renderBirdList();
     if (st.busy && !birdsTimer) birdsTimer = setInterval(renderBirds, 700);
     if (!st.busy && birdsTimer) { clearInterval(birdsTimer); birdsTimer = null; }
   }
-  /* list of recordings: Use tick box + Play button for each one that is on the phone */
+  /* list of calls: Use tick box + Play button for each one that is on the phone */
   function renderBirdList() {
     var ul = $('birdsList'), src = root.SW_BIRDS.sources, st = root.SW_BIRDS.status(), off = S.birdsOff || [], k;
     ul.innerHTML = '';
     function row(sr) {
-      var li = doc.createElement('li'), have = st.files.indexOf(sr.name) >= 0, lab = doc.createElement('label'), t = doc.createTextNode(' ' + sr.title);
+      var li = doc.createElement('li'), have = st.files.indexOf(sr.name) >= 0, lab = doc.createElement('label'), t = doc.createTextNode(' ' + sr.title + (sr.secs ? ' (' + sr.secs + ' s)' : ''));
       li.style.listStyle = 'none'; li.style.margin = '8px 0';
       if (have) {
         var cb = doc.createElement('input'); cb.type = 'checkbox'; cb.checked = off.indexOf(sr.name) < 0;
@@ -154,7 +154,7 @@
         pb.onclick = function () {
           stopPreview();
           $('birdsNow').textContent = 'Playing: ' + sr.title + ' (quiet to start with)';
-          pRealBirds.play(0.5, function (s) { if (s === 'failed') { pRealBirds.stop(); $('birdsNow').textContent = 'Could not play this one.'; } }, [root.SW_BIRDS.urlFor(sr.name)]);
+          pRealBirds.play(0.5, function (s) { if (s === 'failed') { pRealBirds.stop(); $('birdsNow').textContent = 'Could not play this one.'; } }, [root.SW_BIRDS.urlFor(sr.name)], true);
         };
         li.appendChild(pb);
       } else { li.appendChild(doc.createTextNode(' (not downloaded)')); }
@@ -215,7 +215,7 @@
       kind = pool[Math.floor(Math.random() * pool.length)];
     }
     if (kind === 'birds') pEngine.start('birds', 0.6);
-    else if (kind === 'realbirds') pRealBirds.play(0.6, function (s) { if (s === 'failed') { pRealBirds.stop(); $('birdsStatus').textContent = 'Could not play the recordings. Try Delete, then Download again.'; } });
+    else if (kind === 'realbirds') pRealBirds.play(0.6, function (s) { if (s === 'failed') { pRealBirds.stop(); $('birdsStatus').textContent = 'Could not play the bird calls. Try Delete, then Download again.'; } });
     else if (kind === 'tunes') pEngine.start(tune, 0.6);
     else {
       var k, found = null;

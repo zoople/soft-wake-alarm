@@ -47,7 +47,7 @@
     <fieldset>
       <legend>Alarm sound</legend>
       <label class="opt"><input type="radio" name="sound" value="birds"> Birds (synthesised)</label>
-      <label class="opt"><input type="radio" name="sound" value="realbirds"> Real birds (recordings)</label>
+      <label class="opt"><input type="radio" name="sound" value="realbirds"> Real birds (single calls)</label>
       <label class="opt"><input type="radio" name="sound" value="station"> Radio station</label>
       <select id="stationId"></select>
       <label class="opt"><input type="radio" name="sound" value="tunes"> Generated tune</label>
@@ -58,7 +58,7 @@
         <option value="piano">Piano and bells</option>
       </select>
       <label class="opt"><input type="radio" name="sound" value="random"> Random (a different one each morning)</label>
-      <p class="hint">Random picks from birds, real birds, the radio station and the generated tunes. If the station can’t be reached, or there are no bird recordings, a generated sound plays instead.</p>
+      <p class="hint">Random picks from birds, real birds, the radio station and the generated tunes. If the station can’t be reached, or no bird calls are downloaded, a generated sound plays instead.</p>
       <div class="row"><button id="previewSound" type="button">Preview sound</button><button id="stopPreview" type="button" class="ghost">Stop</button></div>
     </fieldset>
   </section>
@@ -74,14 +74,14 @@
   </section>
 
   <section class="card">
-    <h2>Real bird recordings</h2>
+    <h2>Real bird calls</h2>
     <p id="birdsStatus" class="hint"></p>
     <p id="birdsNow" class="hint"></p>
     <div id="birdsTrack" class="trk" hidden><i id="birdsBar"></i></div>
-    <div class="row"><button id="birdsGet" type="button">Download recordings</button><button id="birdsDel" type="button" class="ghost">Delete</button></div>
-    <details class="how" open><summary>Recordings (untick any you don\u2019t want)</summary>
+    <div class="row"><button id="birdsGet" type="button">Download bird calls</button><button id="birdsDel" type="button" class="ghost">Delete</button></div>
+    <details class="how" open><summary>Calls (untick any you don’t want)</summary>
       <ul id="birdsList"></ul>
-      <p class="hint">Tap Play to hear one. If you hear water, traffic or anything else that isn\u2019t birds, untick that recording. Free, public-domain or CC0 recordings from the Internet Archive, saved on this phone (about 15 MB). Needs internet once, then works offline.</p>
+      <ul class="hint" style="padding-left:18px"><li>Each one is a single short bird call.</li><li>Wake-up plays random calls with quiet gaps between.</li><li>Tap Play to hear one; untick any that sound wrong.</li><li>CC0 (public domain) from the Internet Archive; about 4 MB, saved on this phone. Needs internet once.</li></ul>
     </details>
   </section>
 

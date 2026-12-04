@@ -44,3 +44,27 @@ SomaFM streams inside the WebView (SomaFM returns 403 to some user agents), the 
 whether Android 14+ lets the full-screen wake screen open on a sideloaded app.
 
 Bird sounds are synthesised, not recordings. K-LOVE Eras has no public direct stream, so Groove Salad Classic stands in.
+
+## iOS 9 (jailbroken 32-bit iPad, e.g. iPad mini 1) — experimental
+
+`ios/` holds a Theos project built in CI (`.github/workflows/ios.yml`, armv7, deployment target 9.0, linked against the 10.3 SDK):
+
+- **SoftWake.app** (`/Applications`): a `UIWebView` hosting the same `www/` core. A silent background-audio loop keeps the
+  process alive overnight; it polls the schedule every 5 s, sets screen brightness and system volume, and bridges JS to native
+  through a `softwake://` URL scheme (`js/native-shim.js`).
+- **SoftWakeSB** (SpringBoard tweak): on the Darwin notification `app.softwake.wake` it turns the screen on, tries to dismiss the
+  lock screen, and launches the app.
+
+CI checks that the `.deb` builds, that both binaries are 32-bit ARM with minimum iOS 9.0, and prints their undefined symbols
+(all system symbols). Get the package from the latest `Build iOS 9 package` run's artifact (`SoftWake-ios-deb`).
+
+**Install (unverified):** copy the `.deb` to the iPad (Filza, or SSH with `dpkg -i`), run `uicache`, then respring.
+
+**Not verified on a device, and the real risks:**
+- The private SpringBoard calls (`turnOnScreenFullyWithBacklightSource:`, `unlockUIFromSource:withOptions:`, `SBSLaunchApplicationWithIdentifier`)
+  come from iOS 7-9 era headers and are guarded, not tested on 9.3.5. Unlocking works only if the iPad has **no passcode**.
+- Web Audio inside a `UIWebView` started without a touch may stay silent on iOS 9; the generated tunes and birds depend on it.
+  Radio streams use an HTML audio element with user-action not required.
+- Phoenix is semi-untethered: after any reboot (a flat battery included) the jailbreak, and so the wake tweak, is gone until
+  Phoenix is re-run. Its app also needs re-signing about every 7 days with a free Apple ID.
+- If the app is force-quit, the background audio stops and so does the alarm.

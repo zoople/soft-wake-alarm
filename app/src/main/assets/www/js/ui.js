@@ -111,7 +111,7 @@
     rb.disabled = !have;
     note = rb.parentNode.querySelector('.rbnote');
     if (!note) { note = doc.createElement('span'); note.className = 'rbnote'; rb.parentNode.appendChild(note); }
-    note.textContent = have ? '' : ' \u2014 not downloaded yet (see Real bird recordings below)';
+    note.textContent = have ? '' : ' \u2014 not available (see Real bird recordings below)';
     rb.parentNode.style.opacity = have ? '' : '0.55';
     if (!have && S.sound === 'realbirds') { S.sound = 'birds'; persistSettings(); for (k = 0; k < r.length; k++) r[k].checked = r[k].value === 'birds'; }
   }
@@ -120,7 +120,7 @@
     if (!st.native) txt = 'Downloading recordings works in the Android app only.';
     else if (st.busy) txt = 'Downloading\u2026 ' + st.percent + '%' + (st.current ? ' (' + st.current + ')' : '');
     else if (n === 0) txt = 'No recordings on this phone yet.';
-    else txt = n + ' of ' + total + ' recordings ready. Real birds is available.';
+    else txt = n + ' of ' + total + ' recordings ready.' + (root.SW_BIRD_FILES.length ? ' Real birds is available.' : ' All are switched off below, so Real birds is unavailable.');
     if (st.error && !st.busy) txt += ' Problem: ' + st.error;
     $('birdsStatus').textContent = txt;
     $('birdsTrack').hidden = !st.busy; $('birdsBar').style.width = st.percent + '%';
@@ -128,12 +128,42 @@
     $('birdsGet').textContent = n > 0 && n < total ? 'Download the rest' : 'Download recordings';
     $('birdsDel').disabled = !st.native || st.busy || n === 0;
     applyRealBirdsOption(st);
+    if (!st.busy) renderBirdList();
     if (st.busy && !birdsTimer) birdsTimer = setInterval(renderBirds, 700);
     if (!st.busy && birdsTimer) { clearInterval(birdsTimer); birdsTimer = null; }
   }
+  /* list of recordings: Use tick box + Play button for each one that is on the phone */
+  function renderBirdList() {
+    var ul = $('birdsList'), src = root.SW_BIRDS.sources, st = root.SW_BIRDS.status(), off = S.birdsOff || [], k;
+    ul.innerHTML = '';
+    function row(sr) {
+      var li = doc.createElement('li'), have = st.files.indexOf(sr.name) >= 0, lab = doc.createElement('label'), t = doc.createTextNode(' ' + sr.title);
+      li.style.listStyle = 'none'; li.style.margin = '8px 0';
+      if (have) {
+        var cb = doc.createElement('input'); cb.type = 'checkbox'; cb.checked = off.indexOf(sr.name) < 0;
+        cb.onchange = function () {
+          var cur = (S.birdsOff || []).filter(function (n) { return n !== sr.name; });
+          if (!cb.checked) cur.push(sr.name);
+          S.birdsOff = cur; persistSettings(); stopPreview(); renderBirds();
+        };
+        lab.appendChild(cb);
+      }
+      lab.appendChild(t); li.appendChild(lab);
+      if (have) {
+        var pb = doc.createElement('button'); pb.type = 'button'; pb.textContent = '\u25B6 Play'; pb.style.marginLeft = '8px';
+        pb.onclick = function () {
+          stopPreview();
+          $('birdsNow').textContent = 'Playing: ' + sr.title + ' (quiet to start with)';
+          pRealBirds.play(0.5, function (s) { if (s === 'failed') { pRealBirds.stop(); $('birdsNow').textContent = 'Could not play this one.'; } }, [root.SW_BIRDS.urlFor(sr.name)]);
+        };
+        li.appendChild(pb);
+      } else { li.appendChild(doc.createTextNode(' (not downloaded)')); }
+      var cr = doc.createElement('div'); cr.className = 'hint'; cr.textContent = sr.credit + ', ' + sr.license; li.appendChild(cr);
+      ul.appendChild(li);
+    }
+    for (k = 0; k < src.length; k++) row(src[k]);
+  }
   (function () {
-    var ul = $('birdsList'), k, src = root.SW_BIRDS.sources;
-    for (k = 0; k < src.length; k++) { var li = doc.createElement('li'); li.textContent = src[k].title + ' \u2014 ' + src[k].credit + ', ' + src[k].license; ul.appendChild(li); }
     $('birdsGet').onclick = function () { root.SW_BIRDS.download(); setTimeout(renderBirds, 200); };
     $('birdsDel').onclick = function () { root.SW_BIRDS.remove(); renderBirds(); };
     renderBirds();

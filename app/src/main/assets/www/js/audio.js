@@ -436,11 +436,11 @@
      onState('playing') once audio is running, 'failed' if there are no files or none will load. */
   function RealBirds() { this.el = null; this.level = 1; this.order = []; this.i = 0; this.files = []; this.stopped = true; this.timer = null; }
   RealBirds.prototype.available = function () { return !!(root.SW_BIRD_FILES && root.SW_BIRD_FILES.length); };
-  RealBirds.prototype.play = function (level, onState) {
+  RealBirds.prototype.play = function (level, onState, only) {
     var self = this, started = false, errors = 0;
     this.stop();
     this.stopped = false; this.level = level;
-    this.files = (root.SW_BIRD_FILES || []).slice();
+    this.files = (only || root.SW_BIRD_FILES || []).slice();
     if (!this.files.length) { onState('failed'); return; }
     function shuffle() {
       var a = [], k, j, t;

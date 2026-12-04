@@ -20,13 +20,15 @@
     return s;
   }
   function refresh() {
-    var s = status(), out = [], i;
-    for (i = 0; i < s.files.length; i++) out.push(s.dir + s.files[i]);
+    var s = status(), out = [], i, off = [];
+    try { off = (root.SW && root.SW.getSettings().birdsOff) || []; } catch (e) { off = []; }
+    for (i = 0; i < s.files.length; i++) if (off.indexOf(s.files[i]) < 0) out.push(s.dir + s.files[i]);
     root.SW_BIRD_FILES = out;
     return s;
   }
   root.SW_BIRDS = {
     sources: SOURCES, status: status, refresh: refresh,
+    urlFor: function (name) { var st = status(); return st.dir + name; },
     download: function () { if (Native && Native.downloadBirds) Native.downloadBirds(JSON.stringify(SOURCES)); },
     remove: function () { if (Native && Native.deleteBirds) Native.deleteBirds(); }
   };

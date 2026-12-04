@@ -57,4 +57,4 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
   #ovShift .logo { flex-basis: 32px; width: 32px; height: 32px; }
   #ovShift h2 { font-size: 15px; margin: 2px 0 6px; }
 }
-#ovShift { background: rgba(0,0,0,.95); }
+#ovShift { background: rgba(0,0,0,.985); }

@@ -82,6 +82,7 @@ function logicTests() {
   var bad = SW_QUOTES.filter(function (q) { return !q[0] || !q[1]; });
   log(bad.length === 0, 'every quote has text and an author/Anonymous');
   log(SW_STATIONS.length === 7 && SW_STATIONS.some(function (s) { return s.id === 'kloveeras'; }) && SW_STATIONS.some(function (s) { return s.id === 'klove'; }), 'seven stations incl. K-LOVE Eras and K-LOVE');
+  log(SW_STATIONS.filter(function (s) { return s.id.indexOf('klove') === 0; }).every(function (s) { return s.logo === 'img/stations/' + s.id + '.jpg'; }), 'K-LOVE stations use bundled logos');
   log(SW_STATIONS.filter(function (s) { return s.id.indexOf('klove') < 0; }).every(function (s) { return /^https:\/\/api\.somafm\.com\/logos\/256\//.test(s.logo); }), 'SomaFM stations have logo URLs');
   log(/^linear-gradient\(180deg, #[0-9a-f]{6} 0%, #[0-9a-f]{6} 100%\)$/i.test(SW.gradientCss(['#112233', '#445566'])) && /50%/.test(SW.gradientCss(['#112233', '#445566', '#778899'])) && SW.gradientCss(['red']) === SW.gradientCss(SW.DEFAULTS.gradient) && SW.gradientCss(null) === SW.gradientCss(SW.DEFAULTS.gradient), 'gradient CSS: 2 or 3 colours, bad input -> default');
   log(SW.clockText(new Date(2026, 11, 4, 7, 5).getTime()) === '07:05', 'clock text HH:MM');

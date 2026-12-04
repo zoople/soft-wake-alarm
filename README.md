@@ -3,7 +3,7 @@
 A soft-wake alarm for Android. Instead of firing at the alarm time, it begins **N minutes earlier** (default 10)
 and ramps **volume and screen brightness together** from near-zero to 100%, so a dark room brightens like a sunrise.
 
-**Version 0.3.1**
+**Version 0.3.2**
 
 ## How it behaves
 
@@ -22,7 +22,7 @@ and ramps **volume and screen brightness together** from near-zero to 100%, so a
   **Brightness** bars, and in Shift a corner label shows when it will turn off.
 - Settings: choose 2 or 3 colours for the wake-screen gradient (used when no image is chosen).
 - Shift radio picker fits any phone screen (compact rows; the list scrolls if it ever overflows).
-- K-LOVE logos: NOT DONE (initials badge shown). Station logos for K-LOVE could not be fetched in the build session.
+- K-LOVE and K-LOVE Eras logos are bundled in the app (`img/stations/`), supplied by the user; they show with no internet.
 - Radio list shows station logos (SomaFM art, loaded when online; initials badge otherwise).
 
 ## Layout

@@ -16,7 +16,7 @@
   }
   function klove(id, name, slug) {
     var base = 'https://maestro.emfcdn.com/stream_for/' + slug + '/';
-    return { id: id, name: name, urls: [base + 'tunein/aac', base + 'iheart/aac', base + 'airable/aac'], color: '#c0392b', logo: null };
+    return { id: id, name: name, urls: [base + 'tunein/aac', base + 'iheart/aac', base + 'airable/aac'], color: '#00a9ee', logo: 'img/stations/' + id + '.jpg' }; // logos are bundled in the app (work offline)
   }
   root.SW_STATIONS = [
     soma('indiepop', 'Indie Pop Rocks!', 'png'),

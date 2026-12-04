@@ -40,21 +40,32 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 #meters i { display: block; height: 100%; width: 0; background: #ffc857; }
 #meters b { flex: 0 0 34px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-/* Shift overlay: always fits the screen. The panel is capped to the screen height; the station list shrinks and scrolls
-   rather than pushing the heading off the top. */
-#ovShift { padding: 8px; align-items: stretch; }
-#ovShift .panel { display: flex; flex-direction: column; max-height: 100%; margin: 0 auto; }
-#ovShift h2 { flex: 0 0 auto; font-size: 17px; margin: 4px 0 8px; }
-#ovShift #stationList { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-#ovShift #stationList button { margin: 0 0 6px; padding: 7px 12px; font-size: 16px; gap: 12px; }
-#ovShift .logo { flex: 0 0 38px; width: 38px; height: 38px; border-radius: 8px; font-size: 15px; }
+#meters[hidden] { display: none; }
+
+/* Quotes keep clear of the meters (top) and the buttons (bottom). Meters hide once volume is 100% or in radio mode,
+   and then the quote may use the whole top. */
+#quoteWrap { top: 0; bottom: 96px; padding: 58px 24px 8px; box-sizing: border-box; }
+.nometers #quoteWrap { padding-top: 24px; }
+#quote { max-height: 100%; overflow: hidden; }
+@media (orientation: landscape) {
+  #bar { gap: 10px; padding: 8px 16px 10px; }
+  #bar button { font-size: 17px; padding: 10px 0; border-radius: 12px; }
+  #quoteWrap { bottom: 58px; padding: 66px 110px 6px; }
+  .nometers #quoteWrap { padding-top: 14px; }
+  #meters { width: 170px; padding: 4px 8px; font-size: 11px; }
+}
+
+/* Shift: radio stations as a grid that fills the screen (no scrolling). wake.js picks columns/rows and sets --t (tile size). */
+#ovShift { padding: 8px; align-items: stretch; background: rgba(0,0,0,.985); }
+#ovShift .panel { display: flex; flex-direction: column; width: 100%; max-width: none; height: 100%; }
+#ovShift h2 { flex: 0 0 auto; font-size: 16px; margin: 2px 0 8px; }
+#ovShift #stationList { flex: 1 1 auto; min-height: 0; display: grid; gap: 8px; }
+#ovShift #stationList button { margin: 0; padding: 6px; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--t, 90px) * 0.06); text-align: center; border-radius: 14px; overflow: hidden; }
+#ovShift .logo { flex: 0 0 auto; width: calc(var(--t, 90px) * 0.52); height: calc(var(--t, 90px) * 0.52); border-radius: calc(var(--t, 90px) * 0.1); font-size: calc(var(--t, 90px) * 0.2); }
+#ovShift .nm { flex: 0 0 auto; font-size: clamp(11px, calc(var(--t, 90px) * 0.14), 19px); line-height: 1.15; }
 #ovShift .msg { flex: 0 0 auto; min-height: 0; margin: 2px 0; font-size: 13px; }
 #ovShift .msg:empty { display: none; }
-#ovShift button.primary { flex: 0 0 auto; margin: 6px 0 6px; padding: 13px; }
-#ovShift button.ghost { flex: 0 0 auto; margin: 0; padding: 11px; }
-@media (max-height: 640px) {
-  #ovShift #stationList button { padding: 5px 10px; font-size: 15px; }
-  #ovShift .logo { flex-basis: 32px; width: 32px; height: 32px; }
-  #ovShift h2 { font-size: 15px; margin: 2px 0 6px; }
-}
-#ovShift { background: rgba(0,0,0,.985); }
+#ovShift .btnrow { flex: 0 0 auto; display: flex; gap: 8px; margin-top: 8px; }
+#ovShift .btnrow button { flex: 1; margin: 0; padding: 13px 8px; font-size: 17px; }
+#ovShift .btnrow button.primary { flex: 2; }
+@media (max-height: 420px) { #ovShift h2 { display: none; } #ovShift .btnrow button { padding: 9px 8px; font-size: 15px; } }

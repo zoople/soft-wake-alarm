@@ -143,6 +143,7 @@
     radio.setLevel(v);
     $('mVol').style.width = Math.round(f * 100) + '%'; $('mVolT').textContent = Math.round(f * 100) + '%';
     $('mBri').style.width = Math.round(br * 100) + '%'; $('mBriT').textContent = Math.round(br * 100) + '%';
+    var hideM = f >= 1 || state.shift; $('meters').hidden = hideM; doc.body.className = hideM ? 'nometers' : ''; // not needed once at 100% or in radio mode
     birdsReal.setLevel(v);
   }
   if (Native) Native.maxVolume();
@@ -178,8 +179,26 @@
     }
     $('shiftMsg').textContent = '';
     $('ovShift').hidden = false;
+    layoutStations();
   }
   var list = $('stationList'), buttons = {};
+  /* Choose the grid (columns x rows) that makes the biggest tiles for the space available, so every station is visible
+     with no scrolling in portrait or landscape. A last row that is not full gets its final tile stretched across it. */
+  function layoutStations() {
+    var el = $('stationList'), n = el.children.length, W = el.clientWidth, H = el.clientHeight, gap = 8, c, r, tw, th, best = null, sc, k;
+    if (!n || W < 40 || H < 40) return;
+    for (c = 1; c <= n; c++) {
+      r = Math.ceil(n / c); tw = (W - (c - 1) * gap) / c; th = (H - (r - 1) * gap) / r;
+      sc = Math.min(tw, th * 1.25) + (tw * th) / 1e6;
+      if (!best || sc > best.sc) best = { sc: sc, c: c, r: r, t: Math.min(tw, th) };
+    }
+    el.style.gridTemplateColumns = 'repeat(' + best.c + ', minmax(0, 1fr))';
+    el.style.gridTemplateRows = 'repeat(' + best.r + ', minmax(0, 1fr))';
+    el.style.setProperty('--t', Math.floor(best.t) + 'px');
+    for (k = 0; k < n; k++) el.children[k].style.gridColumn = '';
+    if (best.c * best.r > n) el.children[n - 1].style.gridColumn = 'span ' + (best.c * best.r - n + 1);
+  }
+  root.addEventListener('resize', function () { if (!$('ovShift').hidden) layoutStations(); });
   (function buildStations() {
     var i;
     function badge(st) {

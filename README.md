@@ -3,7 +3,7 @@
 A soft-wake alarm for Android. Instead of firing at the alarm time, it begins **N minutes earlier** (default 10)
 and ramps **volume and screen brightness together** from near-zero to 100%, so a dark room brightens like a sunrise.
 
-**Version 0.7.0**
+**Version 0.8.0**
 
 ## How it behaves
 
@@ -17,7 +17,7 @@ and ramps **volume and screen brightness together** from near-zero to 100%, so a
 - Alarm sounds: synthesised birds, **real bird calls**, a radio station, one of three generated tunes (acoustic, soft synth pop,
   piano and bells), or **Random** (a different one each morning). If a station can't be reached, or no bird calls are downloaded,
   it falls back to a generated sound.
-- Real bird calls: a library of 17 short single calls (rooster, blue jay, mockingbird, wren, meadowlark, swallows, pigeon and more; 0.6 to 30 s each, CC0 from the Internet Archive). The phone downloads them once (about 4 MB; Settings > Real bird calls), then plays random calls with random gaps, sometimes a second bird joining, each at a slightly different volume under the ramp. Each can be previewed or switched off. Clips were chosen from their titles; nobody has listened to them yet.
+- Real bird calls: 12 recordings of songbirds known for pleasant song (nightingales, hermit and wood thrush, blackbirds, American robin, chaffinch), one species each, public domain / CC0 / CC BY from the Internet Archive. The phone downloads them once (about 10 MB; Settings > Real bird calls). The wake-up plays short random snippets (8 to 15 s, faded in and out, never from a file's start so spoken intros are skipped), with a quiet break between them. **Quiet between calls** is adjustable (1 to 60 s, default 8). Sometimes a second bird joins. Each recording can be previewed or switched off. Nobody has listened to them yet.
 - Volume starts near silent and rises on an equal-dB curve, reaching 100% exactly at the alarm time. The whole ramp is scheduled
   on the audio thread, so a screen change or throttled page can't cause a catch-up jump. The wake screen shows live **Volume** and
   **Brightness** bars, and in Shift a corner label shows when it will turn off.

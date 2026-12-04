@@ -51,11 +51,12 @@ final class BirdDownloader {
             try {
                 int n;
                 while ((n = in.read(buf)) > 0) {
-                    if (first) { // an mp3 starts with "ID3" or a frame sync (0xFF); anything else is an error page
+                    if (first) { // an mp3 starts with "ID3" or a frame sync (0xFF), an ogg with "OggS"; anything else is an error page
                         first = false;
                         boolean id3 = n >= 3 && buf[0] == 'I' && buf[1] == 'D' && buf[2] == '3';
                         boolean sync = (buf[0] & 0xFF) == 0xFF;
-                        if (!id3 && !sync) { os.close(); part.delete(); return "Not an audio file"; }
+                        boolean ogg = n >= 4 && buf[0] == 'O' && buf[1] == 'g' && buf[2] == 'g' && buf[3] == 'S';
+                        if (!id3 && !sync && !ogg) { os.close(); part.delete(); return "Not an audio file"; }
                     }
                     os.write(buf, 0, n);
                     done += n;

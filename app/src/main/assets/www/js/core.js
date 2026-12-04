@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
 
-  var APP_VERSION = '0.7.0'; // keep in sync with versionName in app/build.gradle
+  var APP_VERSION = '0.8.0'; // keep in sync with versionName in app/build.gradle
   var MIN = 60000;
 
   var DEFAULTS = {
@@ -11,6 +11,7 @@
     gradient: ['#1b2a4e', '#b0587f', '#ffd27f'], // wake-screen background when no image is chosen (2 or 3 colours)
     torch: false,         // ramp the phone's torch up with the wake-up (Android only)
     birdsOff: [],         // downloaded bird calls the user switched off (file names)
+    birdGap: 8,           // average seconds of quiet between real bird calls (1 to 60)
     showStats: true,      // show the Volume / Brightness / Torch bars on the wake screen
     stationId: 'indiepop',
     tune: 'random',       // 'random' | 'acoustic' | 'synth' | 'piano'

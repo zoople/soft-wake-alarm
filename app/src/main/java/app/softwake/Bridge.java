@@ -77,7 +77,7 @@ public class Bridge {
             File[] list = birdsDir().listFiles();
             if (list != null) {
                 java.util.Arrays.sort(list);
-                for (File f : list) if (f.isFile() && f.getName().endsWith(".mp3") && f.length() > 0) files.put(f.getName());
+                for (File f : list) if (f.isFile() && (f.getName().endsWith(".mp3") || f.getName().endsWith(".ogg")) && f.length() > 0) files.put(f.getName());
             }
             o.put("dir", "file://" + birdsDir().getAbsolutePath() + "/");
             o.put("files", files);

@@ -164,6 +164,13 @@
     for (k = 0; k < src.length; k++) row(src[k]);
   }
   (function () {
+    var g = $('birdGap'), v = $('birdGapVal');
+    function show() { v.textContent = 'about ' + g.value + ' s'; }
+    g.value = typeof S.birdGap === 'number' ? S.birdGap : 8; show();
+    g.oninput = function () { show(); };
+    g.onchange = function () { S.birdGap = parseInt(g.value, 10); persistSettings(); };
+  })();
+  (function () {
     $('birdsGet').onclick = function () { root.SW_BIRDS.download(); setTimeout(renderBirds, 200); };
     $('birdsDel').onclick = function () { root.SW_BIRDS.remove(); renderBirds(); };
     renderBirds();

@@ -42,3 +42,9 @@ legend { color: var(--mute); font-size: 14px; padding: 0 6px; }
 .perm .grow { flex: 1; }
 .ok { color: #1a9d55; font-weight: 700; } .no { color: #d33; font-weight: 700; }
 footer { text-align: center; color: var(--mute); font-size: 13px; padding: 4px 0 28px; }
+
+/* real bird recordings download bar */
+#birdsTrack { height: 8px; border-radius: 4px; background: rgba(128,128,128,.3); overflow: hidden; margin: 6px 0 10px; }
+#birdsTrack[hidden] { display: none; }
+#birdsBar { display: block; height: 100%; width: 0; background: #ffc857; transition: width .4s; }
+#birdsList { margin: 6px 0; padding-left: 18px; font-size: 14px; }

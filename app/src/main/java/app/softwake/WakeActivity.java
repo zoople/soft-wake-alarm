@@ -41,6 +41,7 @@ public class WakeActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(true); // lets pages play the downloaded bird recordings from app storage
         s.setMediaPlaybackRequiresUserGesture(false);
         web.addJavascriptInterface(bridge, "Native");
         setContentView(web);

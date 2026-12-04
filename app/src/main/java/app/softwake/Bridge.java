@@ -15,6 +15,8 @@ import android.os.Build;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.view.WindowManager;
+import org.json.JSONArray;
+import java.io.File;
 import android.webkit.JavascriptInterface;
 
 import org.json.JSONObject;
@@ -55,6 +57,83 @@ public class Bridge {
                 act.getWindow().setAttributes(lp);
             }
         });
+    }
+
+    /* ---- real bird recordings: downloaded once by the phone into app storage, then played offline ---- */
+    private static volatile boolean birdsBusy = false;
+    private static volatile int birdsPercent = 0;
+    private static volatile String birdsError = "";
+    private static volatile String birdsCurrent = "";
+
+    private File birdsDir() {
+        return new File(act.getFilesDir(), "birds");
+    }
+
+    @JavascriptInterface
+    public String birdsStatus() {
+        try {
+            JSONObject o = new JSONObject();
+            JSONArray files = new JSONArray();
+            File[] list = birdsDir().listFiles();
+            if (list != null) {
+                java.util.Arrays.sort(list);
+                for (File f : list) if (f.isFile() && f.getName().endsWith(".mp3") && f.length() > 0) files.put(f.getName());
+            }
+            o.put("dir", "file://" + birdsDir().getAbsolutePath() + "/");
+            o.put("files", files);
+            o.put("busy", birdsBusy);
+            o.put("percent", birdsPercent);
+            o.put("current", birdsCurrent);
+            o.put("error", birdsError);
+            return o.toString();
+        } catch (Exception e) {
+            return "{\"files\":[]}";
+        }
+    }
+
+    /** json: [{"name":"x.mp3","url":"https://...","bytes":123}, ...]. Runs on a background thread; poll birdsStatus(). */
+    @JavascriptInterface
+    public synchronized void downloadBirds(final String json) {
+        if (birdsBusy) return;
+        birdsBusy = true;
+        birdsPercent = 0;
+        birdsError = "";
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    JSONArray a = new JSONArray(json);
+                    final int n = a.length();
+                    for (int i = 0; i < n; i++) {
+                        JSONObject o = a.getJSONObject(i);
+                        final int idx = i;
+                        birdsCurrent = o.getString("title");
+                        String err = BirdDownloader.fetch(birdsDir(), o.getString("name"), o.getString("url"),
+                                o.getLong("bytes"), new BirdDownloader.Progress() {
+                                    public void update(long done, long total) {
+                                        int p = total > 0 ? (int) Math.min(100, done * 100 / total) : 0;
+                                        birdsPercent = (idx * 100 + p) / n;
+                                    }
+                                });
+                        if (err != null) { birdsError = o.getString("title") + ": " + err; }
+                        birdsPercent = ((i + 1) * 100) / n;
+                    }
+                } catch (Exception e) {
+                    birdsError = "Download failed: " + e.getMessage();
+                } finally {
+                    birdsCurrent = "";
+                    birdsBusy = false;
+                }
+            }
+        }, "birds-download").start();
+    }
+
+    @JavascriptInterface
+    public void deleteBirds() {
+        if (birdsBusy) return;
+        File[] list = birdsDir().listFiles();
+        if (list != null) for (File f : list) f.delete();
+        birdsError = "";
+        birdsPercent = 0;
     }
 
     /* ---- torch (flashlight) ----

@@ -462,7 +462,7 @@
         if (errors >= self.files.length) { if (!started) onState('failed'); return; }
         next();
       };
-      el.src = 'audio/birds/' + self.order[self.i++];
+      var fn = self.order[self.i++]; el.src = /^[a-z]+:/i.test(fn) ? fn : 'audio/birds/' + fn; // full file:// URL when downloaded
       var p = el.play();
       if (p && p.catch) p.catch(function () {});
       clearTimeout(self.timer);

@@ -3,7 +3,7 @@
 A soft-wake alarm for Android. Instead of firing at the alarm time, it begins **N minutes earlier** (default 10)
 and ramps **volume and screen brightness together** from near-zero to 100%, so a dark room brightens like a sunrise.
 
-**Version 0.5.0**
+**Version 0.6.0**
 
 ## How it behaves
 
@@ -49,7 +49,7 @@ Then open the app, and under **Android setup** turn on every item.
 - **K-LOVE Eras**: EMF's player has no documented direct URL. The entry uses the pattern `maestro.emfcdn.com/stream_for/k-love-eras/<platform>/aac`;
   the main `k-love` slug is listed by several directories, but the `k-love-eras` slug is a guess and needs testing on the phone*.
   If it errors, find the real slug in klove.com's player network traffic and edit `js/stations.js`.
-- **Real birds: NOT DONE.** The option is greyed out in Settings ("not available") because no recordings are bundled. Real recordings were not downloaded in the build session because its network blocked the sites. Good public-domain / CC0 candidates on archive.org: `nps-yell-sounds-dawn-chorus` (Yellowstone NPS, public domain), `MorningSongbirds6.7.2013` (CC0), `FloridaBirds` (CC0), `aporee_32095_36863` (public domain). Previously (0.3.0) the option silently played synthesised birds; that was misleading. Original note: no recordings are bundled yet. Add CC0/CC-BY clips to `app/src/main/assets/www/audio/birds/` and list them in
+- **Real birds**: Settings > Real bird recordings > Download. The phone downloads three public-domain / CC0 recordings from the Internet Archive once (about 15 MB) into app storage; they then play offline, in random order, at the ramped volume. The option stays greyed out until they are downloaded. If the files can't play at alarm time it falls back to synthesised birds so the alarm still sounds. Real phone download and playback: untested*.
   `js/birds.js` (see the README there). Until then "Real birds" plays the synthesised birds.
 - **Brightness snapping**: the app now re-applies brightness on resume/focus; whether the phone's own curve still jumps is untested on the device*.
 - iOS is parked: see `docs/IOS-PENDING.md`.

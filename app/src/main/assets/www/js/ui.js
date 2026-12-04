@@ -98,17 +98,45 @@
       r[k].checked = r[k].value === S.sound;
       r[k].onchange = function () { if (this.checked) { S.sound = this.value; persistSettings(); } };
     }
-    /* Real recordings are only offered when files are actually bundled; otherwise say so instead of quietly playing synth birds. */
-    var haveReal = !!(root.SW_BIRD_FILES && root.SW_BIRD_FILES.length), rb = null;
-    for (k = 0; k < r.length; k++) if (r[k].value === 'realbirds') rb = r[k];
-    if (rb && !haveReal) {
-      rb.disabled = true; rb.checked = false;
-      rb.parentNode.appendChild(doc.createTextNode(' \u2014 not available: no recordings are installed in this build'));
-      rb.parentNode.style.opacity = '0.55';
-      if (S.sound === 'realbirds') { S.sound = 'birds'; persistSettings(); for (k = 0; k < r.length; k++) r[k].checked = r[k].value === 'birds'; }
-    }
     sel.value = S.stationId; sel.onchange = function () { S.stationId = sel.value; persistSettings(); };
     $('tune').value = S.tune; $('tune').onchange = function () { S.tune = $('tune').value; persistSettings(); };
+  })();
+
+  /* ---- real bird recordings: download once, play offline ---- */
+  var birdsTimer = null;
+  function applyRealBirdsOption(st) {
+    var r = doc.getElementsByName('sound'), k, rb = null, have = !!(root.SW_BIRD_FILES && root.SW_BIRD_FILES.length), note;
+    for (k = 0; k < r.length; k++) if (r[k].value === 'realbirds') rb = r[k];
+    if (!rb) return;
+    rb.disabled = !have;
+    note = rb.parentNode.querySelector('.rbnote');
+    if (!note) { note = doc.createElement('span'); note.className = 'rbnote'; rb.parentNode.appendChild(note); }
+    note.textContent = have ? '' : ' \u2014 not downloaded yet (see Real bird recordings below)';
+    rb.parentNode.style.opacity = have ? '' : '0.55';
+    if (!have && S.sound === 'realbirds') { S.sound = 'birds'; persistSettings(); for (k = 0; k < r.length; k++) r[k].checked = r[k].value === 'birds'; }
+  }
+  function renderBirds() {
+    var st = root.SW_BIRDS.refresh(), n = st.files.length, total = root.SW_BIRDS.sources.length, txt;
+    if (!st.native) txt = 'Downloading recordings works in the Android app only.';
+    else if (st.busy) txt = 'Downloading\u2026 ' + st.percent + '%' + (st.current ? ' (' + st.current + ')' : '');
+    else if (n === 0) txt = 'No recordings on this phone yet.';
+    else txt = n + ' of ' + total + ' recordings ready. Real birds is available.';
+    if (st.error && !st.busy) txt += ' Problem: ' + st.error;
+    $('birdsStatus').textContent = txt;
+    $('birdsTrack').hidden = !st.busy; $('birdsBar').style.width = st.percent + '%';
+    $('birdsGet').disabled = !st.native || st.busy || n >= total;
+    $('birdsGet').textContent = n > 0 && n < total ? 'Download the rest' : 'Download recordings';
+    $('birdsDel').disabled = !st.native || st.busy || n === 0;
+    applyRealBirdsOption(st);
+    if (st.busy && !birdsTimer) birdsTimer = setInterval(renderBirds, 700);
+    if (!st.busy && birdsTimer) { clearInterval(birdsTimer); birdsTimer = null; }
+  }
+  (function () {
+    var ul = $('birdsList'), k, src = root.SW_BIRDS.sources;
+    for (k = 0; k < src.length; k++) { var li = doc.createElement('li'); li.textContent = src[k].title + ' \u2014 ' + src[k].credit + ', ' + src[k].license; ul.appendChild(li); }
+    $('birdsGet').onclick = function () { root.SW_BIRDS.download(); setTimeout(renderBirds, 200); };
+    $('birdsDel').onclick = function () { root.SW_BIRDS.remove(); renderBirds(); };
+    renderBirds();
   })();
 
   /* ---- wake-up extras: torch and stats display ---- */
@@ -157,7 +185,7 @@
       kind = pool[Math.floor(Math.random() * pool.length)];
     }
     if (kind === 'birds') pEngine.start('birds', 0.6);
-    else if (kind === 'realbirds') pRealBirds.play(0.6, function (s) { if (s === 'failed') { pRealBirds.stop(); pEngine.start('birds', 0.6); } });
+    else if (kind === 'realbirds') pRealBirds.play(0.6, function (s) { if (s === 'failed') { pRealBirds.stop(); $('birdsStatus').textContent = 'Could not play the recordings. Try Delete, then Download again.'; } });
     else if (kind === 'tunes') pEngine.start(tune, 0.6);
     else {
       var k, found = null;

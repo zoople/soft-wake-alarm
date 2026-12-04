@@ -22,6 +22,7 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(true); // lets pages play the downloaded bird recordings from app storage
         s.setMediaPlaybackRequiresUserGesture(false);
         web.addJavascriptInterface(new Bridge(this), "Native");
         web.setWebChromeClient(new WebChromeClient() {

@@ -74,6 +74,17 @@
   </section>
 
   <section class="card">
+    <h2>Real bird recordings</h2>
+    <p id="birdsStatus" class="hint"></p>
+    <div id="birdsTrack" class="trk" hidden><i id="birdsBar"></i></div>
+    <div class="row"><button id="birdsGet" type="button">Download recordings</button><button id="birdsDel" type="button" class="ghost">Delete</button></div>
+    <details class="how"><summary>What gets downloaded</summary>
+      <ul id="birdsList"></ul>
+      <p class="hint">Free, public-domain or CC0 recordings from the Internet Archive, saved on this phone (about 15 MB). Needs internet once, then works offline.</p>
+    </details>
+  </section>
+
+  <section class="card">
     <h2>Wake-up extras</h2>
     <label class="opt"><input id="torchOn" type="checkbox"> Ramp the torch up with the wake-up (0% to 100%)</label>
     <p id="torchHint" class="hint"></p>

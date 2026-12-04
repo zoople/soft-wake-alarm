@@ -77,4 +77,18 @@ final class BirdDownloader {
             if (c != null) c.disconnect();
         }
     }
+
+    /** fetch() with up to 3 attempts (waits 3 s then 10 s), because archive.org sometimes refuses a connection for a moment. */
+    static String fetchWithRetry(File dir, String name, String url, long expectedBytes, Progress p) {
+        long[] wait = {3000, 10000};
+        String err = fetch(dir, name, url, expectedBytes, p);
+        for (int i = 0; err != null && i < wait.length; i++) {
+            try { Thread.sleep(wait[i]); } catch (InterruptedException e) { break; }
+            err = fetch(dir, name, url, expectedBytes, p);
+        }
+        if (err != null && (err.contains("SSL") || err.contains("Handshake") || err.contains("HTTP 4") || err.contains("HTTP 5"))) {
+            err = "archive.org refused the download (" + (err.length() > 60 ? err.substring(0, 60) + "..." : err) + "). Tap Download the rest to try again";
+        }
+        return err;
+    }
 }

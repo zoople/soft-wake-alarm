@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
 
-  var APP_VERSION = '0.8.0'; // keep in sync with versionName in app/build.gradle
+  var APP_VERSION = '0.8.1'; // keep in sync with versionName in app/build.gradle
   var MIN = 60000;
 
   var DEFAULTS = {

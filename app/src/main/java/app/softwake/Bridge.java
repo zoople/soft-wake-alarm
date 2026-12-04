@@ -107,7 +107,7 @@ public class Bridge {
                         JSONObject o = a.getJSONObject(i);
                         final int idx = i;
                         birdsCurrent = o.getString("title");
-                        String err = BirdDownloader.fetch(birdsDir(), o.getString("name"), o.getString("url"),
+                        String err = BirdDownloader.fetchWithRetry(birdsDir(), o.getString("name"), o.getString("url"),
                                 o.getLong("bytes"), new BirdDownloader.Progress() {
                                     public void update(long done, long total) {
                                         int p = total > 0 ? (int) Math.min(100, done * 100 / total) : 0;
@@ -116,6 +116,7 @@ public class Bridge {
                                 });
                         if (err != null) { birdsError = o.getString("title") + ": " + err; }
                         birdsPercent = ((i + 1) * 100) / n;
+                        try { Thread.sleep(1500); } catch (InterruptedException e) { break; } // be gentle with archive.org
                     }
                 } catch (Exception e) {
                     birdsError = "Download failed: " + e.getMessage();

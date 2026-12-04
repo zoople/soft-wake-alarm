@@ -38,6 +38,14 @@ jobs:
             echo "$f: $(xxd -l 8 -p "$f")"
           done
           test -f x/Applications/SoftWake.app/www/js/core.js
+          # List every undefined symbol so anything that is not a system symbol is visible (dynamic_lookup hides typos).
+          NM=$(find theos/toolchain -type f \( -name 'llvm-nm' -o -name 'nm' \) 2>/dev/null | head -1)
+          echo "nm tool: $NM"
+          if [ -n "$NM" ]; then
+            for f in x/Applications/SoftWake.app/SoftWake x/Library/MobileSubstrate/DynamicLibraries/SoftWakeSB.dylib; do
+              echo "== undefined in $f"; "$NM" -u "$f" | sort | tr '\n' ' '; echo
+            done
+          fi
 
       - uses: actions/upload-artifact@v4
         with:

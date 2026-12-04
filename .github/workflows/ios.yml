@@ -1,0 +1,51 @@
+name: Build iOS 9 package
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ios:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: Randomblock1/theos-action@v1
+
+      - name: Build (armv7, iOS 9.3 SDK, deployment target 9.0)
+        run: |
+          chmod 755 ios/layout/DEBIAN/postinst
+          cd ios
+          make package FINALPACKAGE=1 2>&1 | tee ../ios-build.log
+          ls -l packages
+
+      - name: Check the package
+        run: |
+          cd ios/packages
+          deb=$(ls *.deb | head -1)
+          cp "$deb" ../../SoftWake-ios.deb
+          cd ../..
+          dpkg-deb -I SoftWake-ios.deb
+          dpkg-deb -c SoftWake-ios.deb
+          mkdir x && dpkg-deb -x SoftWake-ios.deb x
+          # Mach-O magic + cputype: cefaedfe 0c000000 = 32-bit ARM
+          for f in x/Applications/SoftWake.app/SoftWake x/Library/MobileSubstrate/DynamicLibraries/SoftWakeSB.dylib; do
+            echo "$f: $(xxd -l 8 -p "$f")"
+          done
+          test -f x/Applications/SoftWake.app/www/js/core.js
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SoftWake-ios-deb
+          path: SoftWake-ios.deb
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: SoftWake-ios.deb

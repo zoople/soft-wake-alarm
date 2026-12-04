@@ -216,7 +216,7 @@
     ['battery', 'Ignore battery optimisation', 'Stops the system delaying the alarm']
   ];
   function renderPerms() {
-    if (!Native) return;
+    if (!Native || Native.platform === 'ios') return; // the Android permission card does not apply to iOS
     $('perms').hidden = false;
     var s = {}, box = $('permRows'), k;
     try { s = JSON.parse(Native.permStatus()); } catch (e) {}

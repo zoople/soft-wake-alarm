@@ -1,0 +1,9 @@
+Package: app.softwake.ios
+Name: Soft Wake
+Version: 0.1.0
+Architecture: iphoneos-arm
+Description: Soft wake alarm: ramps volume and brightness before the alarm time
+Maintainer: zoople
+Author: zoople
+Section: Utilities
+Depends: firmware (>= 9.0)

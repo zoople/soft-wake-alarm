@@ -5,3 +5,12 @@ local.properties
 *.iml
 .idea/
 .DS_Store
+
+# iOS build output
+ios/.theos/
+ios/obj/
+ios/packages/
+ios/app/Resources/www/
+ios-build.log
+x/
+*.deb

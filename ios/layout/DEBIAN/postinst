@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refresh the home-screen icon cache so Soft Wake appears. Respring afterwards to load the SpringBoard part.
+uicache >/dev/null 2>&1 || true
+exit 0

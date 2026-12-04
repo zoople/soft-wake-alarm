@@ -28,6 +28,8 @@ and ramps **volume and screen brightness together** from near-zero to 100%, so a
 ## Install
 
 Get `SoftWake.apk` from the latest release: <https://github.com/zoople/soft-wake-alarm/releases/latest/download/SoftWake.apk>
+![QR code for the APK download](docs/SoftWake-download-qr.png)
+
 (allow "install unknown apps" for your browser). Then open the app, and under **Android setup** turn on every item.
 
 ## Honest status

@@ -28,16 +28,18 @@ and ramps **volume and screen brightness together** from near-zero to 100%, so a
 ## Install
 
 Get `SoftWake.apk` from the latest release: <https://github.com/zoople/soft-wake-alarm/releases/latest/download/SoftWake.apk>
+(allow "install unknown apps" for your browser), or scan:
+
 ![QR code for the APK download](docs/SoftWake-download-qr.png)
 
-(allow "install unknown apps" for your browser). Then open the app, and under **Android setup** turn on every item.
+Then open the app, and under **Android setup** turn on every item.
 
 ## Honest status
 
 Verified in a browser: ramp maths, schedule, snooze code, Shift and Ready flows, quote cycling, one-off deletion,
 click-free audio (offline render and scan), hanging-network fallback.
 
-**Not verified yet, needs the real phone:** the Android build itself (built by CI), waking a locked screen, brightness control,
+**Not verified yet, needs the real phone:** running the APK at all (it builds in CI and the APK contents check out, but it has not been installed), waking a locked screen, brightness control,
 SomaFM streams inside the WebView (SomaFM returns 403 to some user agents), the Honor/MagicOS auto-start screens, and
 whether Android 14+ lets the full-screen wake screen open on a sideloaded app.
 

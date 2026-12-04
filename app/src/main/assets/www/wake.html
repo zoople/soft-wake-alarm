@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Soft Wake</title>
+<link rel="stylesheet" href="css/wake.css">
+</head>
+<body>
+<div id="stage">
+  <div id="img"></div>
+  <div id="quoteWrap"><div id="quote"><div id="qtext"></div><div id="qauthor"></div></div></div>
+  <div id="dim"></div>
+  <div id="bar">
+    <button id="btnShift" type="button">Shift</button>
+    <button id="btnSnooze" type="button">Snooze</button>
+  </div>
+
+  <div id="ovShift" class="ov" hidden>
+    <div class="panel">
+      <h2>Shift: pick a station</h2>
+      <div id="stationList"></div>
+      <div id="shiftMsg" class="msg"></div>
+      <button id="btnReady" type="button" class="primary">Ready for the day</button>
+      <button id="btnShiftBack" type="button" class="ghost">Back</button>
+    </div>
+  </div>
+
+  <div id="ovCode" class="ov" hidden>
+    <div class="panel">
+      <h2>Type this code to snooze</h2>
+      <div id="codeShow" class="code"></div>
+      <input id="codeIn" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" placeholder="8 digits">
+      <div id="codeMsg" class="msg"></div>
+      <button id="btnCodeBack" type="button" class="ghost">Back</button>
+    </div>
+  </div>
+
+  <div id="ovEnd" class="ov solid" hidden><div class="panel"><h2 id="endText"></h2></div></div>
+</div>
+<script src="js/core.js"></script>
+<script src="js/quotes.js"></script>
+<script src="js/stations.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/wake.js"></script>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soft Wake</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header>
+  <h1>Soft Wake</h1>
+  <span id="ver" class="ver"></span>
+</header>
+
+<main>
+  <section id="next" class="card"><div id="nextText">Calculating next wake…</div></section>
+
+  <section class="card">
+    <h2>Alarms</h2>
+    <div id="repeatCard" class="alarm">
+      <div class="row">
+        <label class="grow">Repeating alarm
+          <input id="repTime" type="time" value="07:00">
+        </label>
+        <label class="sw"><input id="repOn" type="checkbox"> On</label>
+      </div>
+      <div id="days" class="days"></div>
+    </div>
+    <h3>One-off alarms</h3>
+    <div id="onceList"></div>
+    <div class="row add">
+      <input id="onceDate" type="date">
+      <input id="onceTime" type="time" value="07:00">
+      <button id="onceAdd" type="button">Add</button>
+    </div>
+    <p class="hint">One-off alarms delete themselves after they fire. All alarms share the settings below.</p>
+  </section>
+
+  <section class="card">
+    <h2>Soft wake</h2>
+    <label>Ramp length (minutes before the alarm time)
+      <input id="rampMin" type="number" min="1" max="60" step="1">
+    </label>
+    <label>Snooze length (minutes, full volume and brightness)
+      <input id="snoozeMin" type="number" min="1" max="60" step="1">
+    </label>
+    <fieldset>
+      <legend>Alarm sound</legend>
+      <label class="opt"><input type="radio" name="sound" value="birds"> Birds</label>
+      <label class="opt"><input type="radio" name="sound" value="station"> Radio station</label>
+      <select id="stationId"></select>
+      <label class="opt"><input type="radio" name="sound" value="tunes"> Generated tune</label>
+      <select id="tune">
+        <option value="random">Random of the three</option>
+        <option value="acoustic">Acoustic (ukulele and marimba)</option>
+        <option value="synth">Soft synth pop</option>
+        <option value="piano">Piano and bells</option>
+      </select>
+      <p class="hint">If the station can’t be reached, a generated tune plays instead.</p>
+      <div class="row"><button id="previewSound" type="button">Preview sound</button><button id="stopPreview" type="button" class="ghost">Stop</button></div>
+    </fieldset>
+  </section>
+
+  <section class="card">
+    <h2>Wake image</h2>
+    <div id="imgPrev" class="imgprev">No image chosen (a sunrise gradient is used)</div>
+    <div class="row">
+      <label class="filebtn">Choose image<input id="imgFile" type="file" accept="image/*"></label>
+      <button id="imgClear" type="button" class="ghost">Remove</button>
+    </div>
+    <div id="imgMsg" class="hint"></div>
+  </section>
+
+  <section class="card">
+    <h2>Quotes on screen</h2>
+    <label>Change quote every (seconds)<input id="quoteSec" type="number" min="5" max="300"></label>
+    <label>Text size (px)<input id="quoteSize" type="number" min="14" max="80"></label>
+    <label>Text colour<input id="quoteColor" type="color"></label>
+    <label class="opt"><input id="hlOn" type="checkbox"> Highlight behind text</label>
+    <label>Highlight colour<input id="hlColor" type="color"></label>
+    <label>Highlight opacity<input id="hlOp" type="range" min="0.1" max="1" step="0.05"></label>
+    <div id="qprev" class="qprev"><span id="qprevText">Be gentle with yourself. Then stand up.</span></div>
+  </section>
+
+  <section class="card">
+    <h2>Quote list <span id="qcount" class="ver"></span></h2>
+    <textarea id="qNew" rows="2" placeholder="New quote"></textarea>
+    <div class="row"><input id="qAuth" type="text" placeholder="Author (or leave blank for Anonymous)"><button id="qAdd" type="button">Add</button></div>
+    <div id="qList" class="qlist"></div>
+    <button id="qReset" type="button" class="ghost">Restore the starter list</button>
+  </section>
+
+  <section class="card">
+    <h2>Test</h2>
+    <div class="row">
+      <button id="testWake" type="button">Test wake (30 s ramp)</button>
+      <button id="testHard" type="button" class="ghost">Test snooze wake</button>
+    </div>
+    <p class="hint">Opens the real wake screen. There is no stop button: use Shift, then Ready for the day.</p>
+  </section>
+
+  <section id="perms" class="card" hidden>
+    <h2>Android setup</h2>
+    <p class="hint">All of these must be on for the alarm to wake a locked, sleeping phone.</p>
+    <div id="permRows"></div>
+    <div class="row"><span class="grow">Auto-start / battery manager (Honor MagicOS)*</span><button id="permAuto" type="button">Open</button></div>
+    <p class="hint">* In the battery or app-launch settings, set Soft Wake to manual and allow auto-launch, secondary launch and run in background.</p>
+  </section>
+</main>
+
+<footer><span id="ver2"></span></footer>
+
+<script src="js/core.js"></script>
+<script src="js/quotes.js"></script>
+<script src="js/stations.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

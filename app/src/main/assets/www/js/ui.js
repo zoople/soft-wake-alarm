@@ -1,0 +1,242 @@
+/* Settings UI. ES5. */
+(function (root) {
+  'use strict';
+  var doc = root.document;
+  function $(id) { return doc.getElementById(id); }
+  var Native = root.Native && root.Native.isNative ? root.Native : null;
+  var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var S = SW.getSettings();
+
+  $('ver').textContent = 'v' + SW.VERSION;
+  $('ver2').textContent = 'Soft Wake v' + SW.VERSION;
+
+  function persistSettings() { SW.saveSettings(S); SW.pushSchedule(); refreshNext(); }
+
+  /* ---- next wake ---- */
+  function fmt(ms) {
+    var d = new Date(ms), days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    return days[d.getDay()] + ' ' + SW.pad(d.getHours()) + ':' + SW.pad(d.getMinutes());
+  }
+  function refreshNext() {
+    var list = SW.buildSchedule(Date.now(), { dry: true }), e, text;
+    if (!list.length) { text = 'No upcoming alarms. Turn one on.'; }
+    else {
+      e = list[0];
+      text = 'Next: soft wake starts ' + fmt(e.start) + ', full at ' + fmt(e.end) + (e.hard ? ' (snooze)' : '');
+    }
+    $('nextText').textContent = text;
+  }
+  function alarmsChanged() { SW.pruneAlarms(Date.now()); SW.pushSchedule(); refreshNext(); renderAlarms(); }
+
+  /* ---- alarms ---- */
+  function repeatAlarm() {
+    var a = SW.getAlarms(), i;
+    for (i = 0; i < a.length; i++) if (a[i].id === 'repeat') return a[i];
+  }
+  function saveRepeat(mut) {
+    var a = SW.getAlarms(), i;
+    for (i = 0; i < a.length; i++) if (a[i].id === 'repeat') mut(a[i]);
+    SW.saveAlarms(a); alarmsChanged();
+  }
+  function renderAlarms() {
+    var rep = repeatAlarm(), days = $('days'), i, a, all = SW.getAlarms();
+    $('repTime').value = rep.time; $('repOn').checked = !!rep.enabled;
+    days.innerHTML = '';
+    function mkDay(d) {
+      var b = doc.createElement('button');
+      b.type = 'button'; b.textContent = DAY_NAMES[d];
+      b.className = rep.days.indexOf(d) !== -1 ? 'on' : '';
+      b.onclick = function () {
+        saveRepeat(function (r) { var k = r.days.indexOf(d); if (k === -1) r.days.push(d); else r.days.splice(k, 1); });
+      };
+      days.appendChild(b);
+    }
+    for (i = 1; i <= 7; i++) mkDay(i % 7); // Mon..Sun
+    var ol = $('onceList'); ol.innerHTML = '';
+    function mkOnce(al) {
+      var row = doc.createElement('div'), sp = doc.createElement('span'), del = doc.createElement('button');
+      row.className = 'item';
+      sp.textContent = al.date + '  ' + al.time + (al.enabled ? '' : ' (off)');
+      del.type = 'button'; del.textContent = 'Delete'; del.className = 'ghost';
+      del.onclick = function () { SW.deleteAlarm(al.id); alarmsChanged(); };
+      row.appendChild(sp); row.appendChild(del); ol.appendChild(row);
+    }
+    for (i = 0; i < all.length; i++) { a = all[i]; if (a.type === 'once') mkOnce(a); }
+    if (!ol.childNodes.length) ol.innerHTML = '<div class="hint">None</div>';
+  }
+  $('repTime').onchange = function () { var v = this.value; if (v) saveRepeat(function (r) { r.time = v; }); };
+  $('repOn').onchange = function () { var v = this.checked; saveRepeat(function (r) { r.enabled = v; }); };
+  $('onceAdd').onclick = function () {
+    var d = $('onceDate').value, t = $('onceTime').value, a;
+    if (!t) return;
+    if (!d) { // no date: the next time that clock time occurs
+      var now = new Date(), today = SW.dateStr(now);
+      d = (today + ' ' + t) > (today + ' ' + SW.pad(now.getHours()) + ':' + SW.pad(now.getMinutes())) ? today : SW.dateStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+    }
+    a = SW.getAlarms();
+    a.push({ id: 'o' + Date.now(), type: 'once', time: t, date: d, enabled: true });
+    SW.saveAlarms(a); alarmsChanged();
+  };
+  $('onceDate').value = SW.dateStr(new Date());
+
+  /* ---- wake settings ---- */
+  var st = root.SW_STATIONS, sel = $('stationId'), i;
+  for (i = 0; i < st.length; i++) { var o = doc.createElement('option'); o.value = st[i].id; o.textContent = st[i].name; sel.appendChild(o); }
+  function bindNum(id, key, min, max) {
+    var el = $(id); el.value = S[key];
+    el.onchange = function () {
+      var v = parseInt(el.value, 10);
+      if (isNaN(v) || v < min) v = min; if (v > max) v = max;
+      el.value = v; S[key] = v; persistSettings(); updateQuotePreview();
+    };
+  }
+  bindNum('rampMin', 'rampMin', 1, 60); bindNum('snoozeMin', 'snoozeMin', 1, 60);
+  bindNum('quoteSec', 'quoteSec', 5, 300); bindNum('quoteSize', 'quoteSize', 14, 80);
+  (function () {
+    var r = doc.getElementsByName('sound'), k;
+    for (k = 0; k < r.length; k++) {
+      r[k].checked = r[k].value === S.sound;
+      r[k].onchange = function () { if (this.checked) { S.sound = this.value; persistSettings(); } };
+    }
+    sel.value = S.stationId; sel.onchange = function () { S.stationId = sel.value; persistSettings(); };
+    $('tune').value = S.tune; $('tune').onchange = function () { S.tune = $('tune').value; persistSettings(); };
+  })();
+
+  /* ---- sound preview ---- */
+  var pEngine = new SW_AUDIO.Engine(), pRadio = new SW_AUDIO.StationPlayer();
+  function stopPreview() { pEngine.stop(); pRadio.stop(); }
+  $('stopPreview').onclick = stopPreview;
+  $('previewSound').onclick = function () {
+    stopPreview();
+    var tune = SW_AUDIO.TUNES[S.tune] ? S.tune : SW_AUDIO.TUNE_IDS[Math.floor(Math.random() * 3)];
+    if (S.sound === 'birds') pEngine.start('birds', 0.6);
+    else if (S.sound === 'tunes') pEngine.start(tune, 0.6);
+    else {
+      var k, found = null;
+      for (k = 0; k < st.length; k++) if (st[k].id === S.stationId) found = st[k];
+      pRadio.play(found, 0.6, function (s) { if (s !== 'playing') { pRadio.stop(); pEngine.start(tune, 0.6); } });
+    }
+  };
+
+  /* ---- image ---- */
+  function showImg() {
+    var d = SW.store.raw('sw.image'), el = $('imgPrev');
+    if (d) { el.style.backgroundImage = 'url("' + d + '")'; el.textContent = ''; }
+    else { el.style.backgroundImage = 'none'; el.textContent = 'No image chosen (a sunrise gradient is used)'; }
+  }
+  function shrink(file, maxSide, q, cb) {
+    var rd = new root.FileReader();
+    rd.onload = function () {
+      var im = new root.Image();
+      im.onload = function () {
+        var sc = Math.min(1, maxSide / Math.max(im.width, im.height)), c = doc.createElement('canvas');
+        c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        cb(c.toDataURL('image/jpeg', q));
+      };
+      im.onerror = function () { cb(null); };
+      im.src = rd.result;
+    };
+    rd.onerror = function () { cb(null); };
+    rd.readAsDataURL(file);
+  }
+  $('imgFile').onchange = function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    $('imgMsg').textContent = 'Processing…';
+    shrink(f, 1600, 0.85, function (d) {
+      if (!d) { $('imgMsg').textContent = 'Could not read that image.'; return; }
+      if (!SW.store.setRaw('sw.image', d)) {
+        shrink(f, 1100, 0.7, function (d2) {
+          $('imgMsg').textContent = d2 && SW.store.setRaw('sw.image', d2) ? 'Saved (reduced to fit).' : 'Image too large to store.';
+          showImg();
+        });
+        return;
+      }
+      $('imgMsg').textContent = 'Saved.'; showImg();
+    });
+  };
+  $('imgClear').onclick = function () { SW.store.del('sw.image'); $('imgMsg').textContent = ''; showImg(); };
+
+  /* ---- quote style ---- */
+  $('quoteColor').value = S.quoteColor; $('hlOn').checked = !!S.quoteHighlight;
+  $('hlColor').value = S.quoteHighlightColor; $('hlOp').value = S.quoteHighlightOpacity;
+  function updateQuotePreview() {
+    var p = $('qprevText'), hex = S.quoteHighlightColor || '#ffffff';
+    p.style.fontSize = S.quoteSize + 'px'; p.style.color = S.quoteColor;
+    if (S.quoteHighlight) {
+      p.style.background = 'rgba(' + parseInt(hex.substr(1, 2), 16) + ',' + parseInt(hex.substr(3, 2), 16) + ',' + parseInt(hex.substr(5, 2), 16) + ',' + S.quoteHighlightOpacity + ')';
+      p.style.padding = '10px 14px'; p.style.borderRadius = '12px'; p.style.textShadow = 'none';
+    } else { p.style.background = 'none'; p.style.padding = '0'; p.style.textShadow = ''; }
+  }
+  $('quoteColor').onchange = function () { S.quoteColor = this.value; persistSettings(); updateQuotePreview(); };
+  $('hlOn').onchange = function () { S.quoteHighlight = this.checked; persistSettings(); updateQuotePreview(); };
+  $('hlColor').onchange = function () { S.quoteHighlightColor = this.value; persistSettings(); updateQuotePreview(); };
+  $('hlOp').oninput = function () { S.quoteHighlightOpacity = parseFloat(this.value); persistSettings(); updateQuotePreview(); };
+  updateQuotePreview();
+
+  /* ---- quote list ---- */
+  function getQuotes() { var q = SW.store.get('sw.quotes', null); return q && q.length ? q : root.SW_QUOTES.slice(); }
+  function renderQuotes() {
+    var q = getQuotes(), box = $('qList'), k;
+    $('qcount').textContent = q.length;
+    box.innerHTML = '';
+    function mk(idx) {
+      var row = doc.createElement('div'), sp = doc.createElement('span'), del = doc.createElement('button'), sm = doc.createElement('small');
+      row.className = 'item';
+      sp.textContent = q[idx][0]; sm.textContent = q[idx][1];
+      sp.appendChild(sm);
+      del.type = 'button'; del.textContent = 'Remove'; del.className = 'ghost';
+      del.onclick = function () { var cur = getQuotes(); cur.splice(idx, 1); SW.store.set('sw.quotes', cur); renderQuotes(); };
+      row.appendChild(sp); row.appendChild(del); box.appendChild(row);
+    }
+    for (k = 0; k < q.length; k++) mk(k);
+  }
+  $('qAdd').onclick = function () {
+    var t = $('qNew').value.replace(/^\s+|\s+$/g, ''), a = $('qAuth').value.replace(/^\s+|\s+$/g, '');
+    if (!t) return;
+    var cur = getQuotes(); cur.push([t, a || 'Anonymous']); SW.store.set('sw.quotes', cur);
+    $('qNew').value = ''; $('qAuth').value = ''; renderQuotes();
+  };
+  $('qReset').onclick = function () { SW.store.del('sw.quotes'); renderQuotes(); };
+
+  /* ---- tests ---- */
+  function openWake(start, end, hard) {
+    if (Native) { Native.launchWake(start, end, hard); }
+    else { root.location.href = 'wake.html?start=' + start + '&end=' + end + '&hard=' + (hard ? 1 : 0); }
+  }
+  $('testWake').onclick = function () { stopPreview(); var n = Date.now(); openWake(n, n + 30000, false); };
+  $('testHard').onclick = function () { stopPreview(); var n = Date.now(); openWake(n, n, true); };
+
+  /* ---- Android permissions ---- */
+  var ROWS = [
+    ['notifications', 'Notifications', 'Needed to show the wake screen over the lock screen'],
+    ['exact', 'Exact alarms', 'Needed to start on time'],
+    ['fullScreen', 'Full-screen notifications', 'Lets the wake screen open while locked'],
+    ['battery', 'Ignore battery optimisation', 'Stops the system delaying the alarm']
+  ];
+  function renderPerms() {
+    if (!Native) return;
+    $('perms').hidden = false;
+    var s = {}, box = $('permRows'), k;
+    try { s = JSON.parse(Native.permStatus()); } catch (e) {}
+    box.innerHTML = '';
+    function mk(r) {
+      var row = doc.createElement('div'), lab = doc.createElement('div'), b = doc.createElement('button'), ok = s[r[0]];
+      row.className = 'perm';
+      lab.className = 'grow';
+      lab.innerHTML = '<strong></strong> <span class="' + (ok ? 'ok' : 'no') + '">' + (ok ? 'OK' : 'Off') + '</span><div class="hint"></div>';
+      lab.firstChild.textContent = r[1]; lab.lastChild.textContent = r[2];
+      b.type = 'button'; b.textContent = ok ? 'Open' : 'Fix';
+      b.onclick = function () { Native.openPerm(r[0]); };
+      row.appendChild(lab); row.appendChild(b); box.appendChild(row);
+    }
+    for (k = 0; k < ROWS.length; k++) mk(ROWS[k]);
+  }
+  $('permAuto').onclick = function () { if (Native) Native.openPerm('autostart'); };
+  root.onNativeResume = renderPerms;
+
+  /* ---- init ---- */
+  renderAlarms(); renderQuotes(); showImg(); renderPerms(); alarmsChanged();
+  root.SW_UI = { S: S };
+})(window);

@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Soft Wake tests</title>
+<style>body{font:14px monospace;padding:12px} .p{color:#0a7} .f{color:#c22;font-weight:bold} iframe{width:360px;height:640px;border:1px solid #888}</style>
+</head>
+<body>
+<h3>Soft Wake tests <span id="sum"></span></h3>
+<pre id="out"></pre>
+<div id="frames"></div>
+<script>var W = '../app/src/main/assets/www/';</script>
+<script src="../app/src/main/assets/www/js/core.js"></script>
+<script src="../app/src/main/assets/www/js/quotes.js"></script>
+<script src="../app/src/main/assets/www/js/stations.js"></script>
+<script src="../app/src/main/assets/www/js/audio.js"></script>
+<script>
+var pass = 0, fail = 0, out = document.getElementById('out');
+function log(ok, name, extra) {
+  if (ok) pass++; else fail++;
+  var s = document.createElement('div'); s.className = ok ? 'p' : 'f';
+  s.textContent = (ok ? 'PASS ' : 'FAIL ') + name + (extra ? '  [' + extra + ']' : '');
+  out.appendChild(s);
+  document.getElementById('sum').textContent = pass + ' pass, ' + fail + ' fail';
+}
+function near(a, b, e) { return Math.abs(a - b) <= e; }
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+/* ---------- pure logic ---------- */
+function logicTests() {
+  var M = SW.MIN, t0 = 1000000;
+  log(SW.rampFraction(t0, t0, t0 + 10 * M) === 0, 'ramp starts at 0');
+  log(near(SW.rampFraction(t0 + 5 * M, t0, t0 + 10 * M), 0.5, 1e-9), 'ramp midpoint 0.5');
+  log(SW.rampFraction(t0 + 20 * M, t0, t0 + 10 * M) === 1, 'ramp clamps to 1');
+  log(SW.rampFraction(t0 - 5, t0, t0 + 10 * M) === 0, 'ramp clamps to 0');
+  log(SW.rampFraction(t0, t0, t0 + 10 * M, true) === 1, 'hard (snooze) is immediately 1');
+  var prev = -1, mono = true, i;
+  for (i = 0; i <= 100; i++) { var v = SW.volumeFor(i / 100); if (v < prev) mono = false; prev = v; }
+  log(mono && SW.volumeFor(0) >= 0.01 && near(SW.volumeFor(1), 1, 1e-9), 'volume curve monotonic, floor 0.01, max 1');
+  log(SW.brightnessFor(0) === 0.01 && SW.brightnessFor(1) === 1 && near(SW.brightnessFor(0.5), 0.5, 1e-9), 'brightness curve');
+
+  var code = SW.makeCode();
+  log(/^\d{8}$/.test(code), '8-digit code', code);
+  log(SW.codeMatches(code, code) && !SW.codeMatches(code, '00000000x') && !SW.codeMatches(code, ''), 'code match/mismatch');
+  var distinct = {}; for (i = 0; i < 20; i++) distinct[SW.makeCode()] = 1;
+  log(Object.keys(distinct).length > 15, 'codes are random');
+
+  // Friday 2026-12-04 08:00 local
+  var now = new Date(2026, 11, 4, 8, 0, 0).getTime();
+  var alarms = [{ id: 'repeat', type: 'repeat', time: '07:00', days: [1, 2, 3, 4, 5], enabled: true }];
+  var sch = SW.buildSchedule(now, { alarms: alarms, settings: SW.getSettings(), fired: [], dry: true });
+  var mon = new Date(2026, 11, 7, 7, 0, 0).getTime();
+  log(sch[0].end === mon, 'weekday alarm: next is Monday 07:00', new Date(sch[0].end).toString());
+  log(sch[0].start === mon - 10 * M && sch[0].t === sch[0].start, 'wake starts 10 min early (default)');
+  var weekdaysOnly = sch.every(function (e) { var d = new Date(e.end).getDay(); return d >= 1 && d <= 5; });
+  log(weekdaysOnly && sch.length === 10, 'only Mon-Fri over 14 days', sch.length + ' entries');
+  var S15 = SW.getSettings(); S15.rampMin = 15;
+  var s15 = SW.buildSchedule(now, { alarms: alarms, settings: S15, fired: [], dry: true });
+  log(s15[0].start === mon - 15 * M, 'ramp length is configurable');
+  var fired = ['repeat@' + mon];
+  var sf = SW.buildSchedule(now, { alarms: alarms, settings: SW.getSettings(), fired: fired, dry: true });
+  log(sf[0].end !== mon, 'fired occurrence is skipped');
+  var near5 = [{ id: 'o1', type: 'once', time: '08:05', date: '2026-12-04', enabled: true }];
+  var sn = SW.buildSchedule(now, { alarms: near5, settings: SW.getSettings(), fired: [], dry: true })[0];
+  log(sn.t === now + 5000 && sn.start < now && sn.end === now + 5 * M, 'alarm closer than ramp: starts now, ramp already partway');
+  var past = [{ id: 'o2', type: 'once', time: '07:00', date: '2026-12-04', enabled: true }];
+  log(SW.buildSchedule(now, { alarms: past, settings: SW.getSettings(), fired: [], dry: true }).length === 0, 'past one-off ignored');
+  var off = [{ id: 'repeat', type: 'repeat', time: '07:00', days: [1], enabled: false }];
+  log(SW.buildSchedule(now, { alarms: off, settings: SW.getSettings(), fired: [], dry: true }).length === 0, 'disabled alarm ignored');
+
+  localStorage.clear();
+  log(SW.getAlarms()[0].id === 'repeat', 'repeating alarm always exists');
+  log(SW.deleteAlarm('repeat') === false, 'repeating alarm cannot be deleted');
+  var a = SW.getAlarms(); a.push({ id: 'o9', type: 'once', time: '03:00', date: '2020-01-01', enabled: true }); SW.saveAlarms(a);
+  SW.pruneAlarms(Date.now());
+  log(SW.getAlarms().length === 1, 'expired one-off pruned');
+  var tt = SW.addSnooze(1000, 10);
+  var sx = SW.store.get('sw.snooze', []);
+  log(tt === 1000 + 10 * M && sx[0].hard === true, 'snooze entry is hard (full) and 10 min out');
+  log(SW_QUOTES.length >= 100, 'starter quotes >= 100', SW_QUOTES.length);
+  var bad = SW_QUOTES.filter(function (q) { return !q[0] || !q[1]; });
+  log(bad.length === 0, 'every quote has text and an author/Anonymous');
+  log(SW_STATIONS.length === 6, 'six stations');
+  localStorage.clear();
+}
+
+/* ---------- offline audio render + click scan ---------- */
+function render(kind, secs, fadeAt) {
+  var sr = 44100, ctx = new OfflineAudioContext(2, sr * secs, sr);
+  var bus = SW_AUDIO.buildBus(ctx, ctx.destination);
+  bus.master.gain.setValueAtTime(1, 0);
+  if (fadeAt) { bus.master.gain.setValueAtTime(1, fadeAt); bus.master.gain.linearRampToValueAtTime(0, fadeAt + 0.4); }
+  SW_AUDIO.renderInto(ctx, bus.bus, kind, secs - 2);
+  return ctx.startRendering();
+}
+function scan(buf, from, to) {
+  /* A click is an ISOLATED second-difference spike: big at one or two samples, while the audio just
+     around it (excluding +-3 samples) is smooth. Noise bursts are rough everywhere, so they don't trip it. */
+  var worst = 0, worstAt = 0, peak = 0, c, d, n, i, W = 40, count = 0, sr = buf.sampleRate;
+  for (c = 0; c < buf.numberOfChannels; c++) {
+    d = buf.getChannelData(c);
+    var a = Math.floor(from * sr), b = Math.min(Math.floor(to * sr), d.length - 2);
+    var d2 = new Float32Array(b - a);
+    for (n = a + 1; n < b - 1; n++) d2[n - a] = Math.abs(d[n + 1] - 2 * d[n] + d[n - 1]);
+    var pre = new Float64Array(d2.length + 1);
+    for (i = 0; i < d2.length; i++) pre[i + 1] = pre[i] + d2[i];
+    for (i = W; i < d2.length - W; i++) {
+      var sum = pre[i + W] - pre[i - W] - (pre[i + 4] - pre[i - 3]);
+      var mean = sum / (2 * W - 7) + 1e-6;
+      var r = d2[i] / mean;
+      /* sawtooth edges legitimately reach ~x20; an injected 0.3 step reaches x300+ */
+      if (d2[i] > 0.004 && r > 60) { count++; if (r > worst) { worst = r; worstAt = (i + a) / sr; } }
+    }
+    for (i = a; i < b; i++) if (Math.abs(d[i]) > peak) peak = Math.abs(d[i]);
+  }
+  return { clicks: count, worst: worst, at: worstAt, peak: peak };
+}
+async function audioTests() {
+  var kinds = ['acoustic', 'synth', 'piano', 'birds'], k, buf, r;
+  SW_AUDIO.setNoise(false); // tonal voices first; noise voices are checked separately below
+  for (k = 0; k < kinds.length; k++) {
+    buf = await render(kinds[k], 42, 0);
+    r = scan(buf, 0.2, 39);
+    log(r.clicks === 0, kinds[k] + ': no clicks (40 s)', 'clicks=' + r.clicks + ' worst x' + r.worst.toFixed(1) + ' @' + r.at.toFixed(2) + 's');
+    log(r.peak < 0.99 && r.peak > 0.05, kinds[k] + ': level sane, no clipping', 'peak=' + r.peak.toFixed(3));
+    var first = buf.getChannelData(0), i0 = 0, j;
+    for (j = 0; j < 40; j++) i0 = Math.max(i0, Math.abs(first[j]));
+    log(i0 < 0.01, kinds[k] + ': starts from silence', i0.toFixed(5));
+  }
+  // stop fade (what Engine.stop does) at t=10 s over 0.4 s
+  buf = await render('synth', 14, 10);
+  r = scan(buf, 9, 11.5);
+  var tail = buf.getChannelData(0)[Math.floor(10.5 * 44100)];
+  log(r.clicks === 0 && Math.abs(tail) < 0.001, 'stop fade-out is click-free and reaches silence', 'clicks=' + r.clicks + ' tail=' + tail.toFixed(5));
+  // every voice (incl. noise and sawtooth ones) must start from zero and be silent after its release
+  SW_AUDIO.setNoise(true);
+  var calls = {
+    pluck: function (c, o, t) { SW_AUDIO.inst.pluck(c, o, t, 60, 0.11, 0.9); },
+    marimba: function (c, o, t) { SW_AUDIO.inst.marimba(c, o, t, 76, 0.1); },
+    shaker: function (c, o, t) { SW_AUDIO.inst.shaker(c, o, t, 0.05); },
+    hat: function (c, o, t) { SW_AUDIO.inst.hat(c, o, t, 0.035); },
+    kick: function (c, o, t) { SW_AUDIO.inst.kick(c, o, t, 0.2); },
+    bass: function (c, o, t) { SW_AUDIO.inst.bass(c, o, t, 43, 0.16, 0.9); },
+    pad: function (c, o, t) { SW_AUDIO.inst.pad(c, o, t, [55, 59, 62, 67], 0.16, 1.0); },
+    synthPluck: function (c, o, t) { SW_AUDIO.inst.synthPluck(c, o, t, 67, 0.055); },
+    lead: function (c, o, t) { SW_AUDIO.inst.lead(c, o, t, 74, 0.06, 0.8); },
+    piano: function (c, o, t) { SW_AUDIO.inst.piano(c, o, t, 60, 0.14, 1.6); },
+    bell: function (c, o, t) { SW_AUDIO.inst.bell(c, o, t, 84, 0.05); }
+  }, nm;
+  for (nm in calls) {
+    var nctx = new OfflineAudioContext(1, 44100 * 6, 44100), nout = nctx.createGain(); nout.connect(nctx.destination);
+    calls[nm](nctx, nout, 0.2);
+    var nb = (await nctx.startRendering()).getChannelData(0), s0 = 0, s1 = 0, m = 0;
+    for (j = 0; j < 3; j++) s0 = Math.max(s0, Math.abs(nb[8820 + j]));              // first 3 samples at note start
+    for (j = 0; j < 4000; j++) s1 = Math.max(s1, Math.abs(nb[5 * 44100 + j]));      // 5 s in: well after release
+    for (j = 8820; j < 44100 * 3; j++) m = Math.max(m, Math.abs(nb[j]));
+    log(s0 < 0.0015 && s1 < 0.0003 && m > 0.01, nm + ': starts at zero, ends silent', 'start=' + s0.toFixed(5) + ' end=' + s1.toFixed(5) + ' peak=' + m.toFixed(3));
+  }
+  // self-check: the detector must catch a deliberate click
+  var sr = 44100, test = new OfflineAudioContext(1, sr * 3, sr), o = test.createOscillator(), g = test.createGain();
+  o.frequency.value = 330; g.gain.setValueAtTime(0.3, 0); g.gain.setValueAtTime(0, 1.5); g.gain.setValueAtTime(0.3, 1.5005);
+  o.connect(g); g.connect(test.destination); o.start();
+  var tb = await test.startRendering();
+  log(scan(tb, 0.2, 2.8).clicks > 0, 'detector self-test: catches an injected click');
+}
+
+/* ---------- wake screen flows (real page in an iframe) ---------- */
+function openWake(qs, setup) {
+  return new Promise(function (res) {
+    var f = document.createElement('iframe');
+    f.src = W + 'wake.html?' + qs;
+    f.onload = function () { setTimeout(function () { res(f); }, 300); };
+    document.getElementById('frames').appendChild(f);
+  });
+}
+function $in(f, id) { return f.contentDocument.getElementById(id); }
+function typeCode(f, v) { var i = $in(f, 'codeIn'); i.value = v; i.oninput(); }
+async function wakeTests() {
+  var now, f, w;
+  localStorage.clear();
+  SW.saveSettings(Object.assign(SW.getSettings(), { sound: 'tunes', tune: 'piano', quoteSec: 5 }));
+
+  // ramp halfway
+  now = Date.now();
+  f = await openWake('start=' + (now - 300000) + '&end=' + (now + 300000));
+  w = f.contentWindow.SW_WAKE;
+  log(near(w.state.level, SW.volumeFor(0.5), 0.02) && near(w.state.brightness, 0.5, 0.02), 'wake ramp at 50%: volume and brightness', w.state.level.toFixed(3) + ' / ' + w.state.brightness.toFixed(3));
+  log(near(parseFloat($in(f, 'dim').style.opacity), 0.5, 0.02), 'screen dim overlay tracks brightness (browser stand-in)');
+  log(!!w.engine.ctx && /tunes|piano/.test(w.state.sound || ''), 'tune sound started', w.state.sound);
+  log($in(f, 'qtext').textContent.length > 5, 'quote shown');
+  var q1 = $in(f, 'qtext').textContent;
+  await sleep(6500);
+  log($in(f, 'qtext').textContent !== q1, 'quote cycles (every 5 s here)');
+  log($in(f, 'btnReady') && $in(f, 'bar').querySelectorAll('button').length === 2, 'only Shift and Snooze on the main screen (no stop button)');
+
+  // snooze flow
+  $in(f, 'btnSnooze').click();
+  var code = $in(f, 'codeShow').textContent.replace(/\s/g, '');
+  log(!$in(f, 'ovCode').hidden && /^\d{8}$/.test(code), 'snooze shows 8-digit code', code);
+  typeCode(f, code === '00000000' ? '11111111' : '00000000');
+  log(w.state.ended === null && $in(f, 'codeMsg').textContent === 'Wrong code', 'wrong code does not snooze');
+  typeCode(f, code);
+  var sx = JSON.parse(localStorage.getItem('sw.snooze') || '[]');
+  log(w.state.ended === 'snooze' && sx.length === 1 && sx[0].hard && near(sx[0].t - Date.now(), 600000, 3000), 'right code snoozes 10 min at full level', 'entries=' + sx.length);
+  log(!w.engine.ctx, 'audio stopped on snooze');
+  f.remove();
+
+  // shift + ready
+  localStorage.setItem('sw.snooze', '[]');
+  now = Date.now();
+  f = await openWake('start=' + now + '&end=' + (now + 600000));
+  w = f.contentWindow.SW_WAKE;
+  $in(f, 'btnShift').click();
+  var btns = $in(f, 'stationList').querySelectorAll('button');
+  log(!$in(f, 'ovShift').hidden && btns.length === 6, 'Shift lists six stations', btns.length);
+  log(w.state.level >= 0.99, 'Shift jumps to full level', w.state.level.toFixed(2));
+  log(!/code/i.test($in(f, 'ovShift').textContent), 'Shift needs no code');
+  $in(f, 'btnReady').click();
+  log(w.state.ended === 'ready' && !w.engine.ctx, 'Ready for the day ends everything');
+  f.remove();
+
+  // shift auto-stop (shortened to ~1.5 s for the test)
+  SW.saveSettings(Object.assign(SW.getSettings(), { shiftMaxMin: 0.025 }));
+  now = Date.now();
+  f = await openWake('start=' + now + '&end=' + (now + 600000));
+  w = f.contentWindow.SW_WAKE;
+  $in(f, 'btnShift').click();
+  await sleep(2200);
+  log(w.state.ended === 'shift-timeout', 'Shift auto-stops after its limit (1 h in production)');
+  f.remove();
+
+  // snooze wake is immediately at 100%
+  SW.saveSettings(Object.assign(SW.getSettings(), { shiftMaxMin: 60 }));
+  now = Date.now();
+  f = await openWake('start=' + now + '&end=' + now + '&hard=1&id=snooze');
+  w = f.contentWindow.SW_WAKE;
+  log(w.state.level >= 0.99 && w.state.brightness >= 0.99, 'snooze wake: straight to 100%');
+  w.finish('ready', 'x'); f.remove();
+
+  // one-off deletes itself after firing; repeat survives
+  localStorage.clear();
+  var al = SW.getAlarms(); al.push({ id: 'oneoff', type: 'once', time: '07:00', date: '2099-01-01', enabled: true }); SW.saveAlarms(al);
+  now = Date.now();
+  f = await openWake('start=' + now + '&end=' + (now + 600000) + '&id=oneoff');
+  var ids = SW.getAlarms().map(function (x) { return x.id; });
+  log(ids.indexOf('oneoff') === -1 && ids.indexOf('repeat') !== -1, 'one-off alarm deleted after firing');
+  f.contentWindow.SW_WAKE.finish('ready', 'x'); f.remove();
+}
+
+/* ---------- hanging / dead network: must give up within ~10 s so the fallback tune can start ---------- */
+async function hangTests() {
+  var t0 = Date.now(), sp = new SW_AUDIO.StationPlayer();
+  var res = await new Promise(function (r) {
+    sp.play({ id: 'hang', name: 'hang', urls: ['http://10.255.255.1/a', 'http://10.255.255.2/b', 'http://10.255.255.3/c', 'http://10.255.255.4/d'] }, 0.5, r);
+    setTimeout(function () { r('never'); }, 20000);
+  });
+  var dt = Date.now() - t0;
+  log(res === 'failed' && dt < 10500, 'hanging network: station gives up fast, fallback can start', res + ' after ' + dt + ' ms');
+  sp.stop();
+  // wake page with a station that cannot be reached falls back to a generated tune
+  localStorage.clear();
+  SW.saveSettings(Object.assign(SW.getSettings(), { sound: 'station', stationId: 'nosuch', tune: 'acoustic' }));
+  var now = Date.now(), f = await openWake('start=' + now + '&end=' + (now + 600000)), w = f.contentWindow.SW_WAKE;
+  log(!!w.engine.ctx && /acoustic/.test(w.state.sound), 'unreachable station -> generated tune plays', w.state.sound);
+  w.finish('ready', 'x'); f.remove();
+  localStorage.clear();
+}
+
+/* ---------- radio streams (real network) ---------- */
+function probe(url, ms) {
+  return new Promise(function (res) {
+    var a = new Audio(), done = false, t0 = Date.now();
+    function end(ok, why) { if (done) return; done = true; a.pause(); a.removeAttribute('src'); res({ ok: ok, ms: Date.now() - t0, why: why }); }
+    a.volume = 0; a.onplaying = function () { end(true, 'playing'); };
+    a.onerror = function () { end(false, 'error ' + (a.error && a.error.code)); };
+    setTimeout(function () { end(false, 'timeout'); }, ms);
+    a.src = url; var p = a.play(); if (p && p.catch) p.catch(function (e) { if (e.name === 'NotAllowedError') end(false, 'autoplay-blocked'); });
+  });
+}
+async function streamTests() {
+  var i, j, r, any;
+  var gate = 0;
+  try { gate = (await fetch(SW_STATIONS[0].urls[0], { method: 'GET' })).status; } catch (e) { gate = -1; }
+  if (gate === 403) {
+    // SomaFM filters by user agent and rejects this test browser; the app's own WebView must be tried on a device.
+    out.appendChild(Object.assign(document.createElement('div'), { textContent: 'SKIP streams: SomaFM answers 403 to this test browser (UA-filtered). Verify on the phone.' }));
+    return;
+  }
+  for (i = 0; i < SW_STATIONS.length; i++) {
+    any = false; var notes = [];
+    for (j = 0; j < SW_STATIONS[i].urls.length; j++) {
+      r = await probe(SW_STATIONS[i].urls[j], 9000);
+      notes.push(SW_STATIONS[i].urls[j].split('/')[2].split('.')[0] + ':' + r.why);
+      if (r.ok) { any = true; break; }
+    }
+    log(any, 'stream: ' + SW_STATIONS[i].name, notes.join(' '));
+  }
+}
+
+(async function () {
+  try {
+    var which = (location.search.match(/run=(\w+)/) || [0, 'basic'])[1];
+    logicTests();
+    await audioTests();
+    await wakeTests();
+    await hangTests();
+    if (which === 'all') await streamTests();
+  } catch (e) { log(false, 'test runner crashed', e && e.stack || e); }
+  document.title = 'DONE ' + pass + '/' + (pass + fail);
+  window.TESTS_DONE = true;
+})();
+</script>
+</body>
+</html>

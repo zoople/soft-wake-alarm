@@ -58,7 +58,13 @@ public class WakeActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean f) {
         super.onWindowFocusChanged(f);
-        if (f) hideBars();
+        if (f) { hideBars(); bridge.reapplyBrightness(); }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        bridge.reapplyBrightness();
     }
 
     @Override

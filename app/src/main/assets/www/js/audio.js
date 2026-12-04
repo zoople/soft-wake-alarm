@@ -283,7 +283,7 @@
   /* ---- generators registry (used by Engine and tests) ---- */
   function buildBus(ctx, dest) {
     var master = ctx.createGain(), lp = ctx.createBiquadFilter(), comp = ctx.createDynamicsCompressor();
-    master.gain.value = 0.01;
+    master.gain.value = 0.0005;
     lp.type = 'lowpass'; lp.frequency.value = 9500;
     comp.threshold.value = -16; comp.knee.value = 20; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.25;
     var bus = ctx.createGain(); bus.gain.value = 0.9;
@@ -311,20 +311,22 @@
     var self = this;
     if (!AC) return false;
     this.stop(true);
-    this.ctx = new AC();
+    /* 'playback' = big output buffers. The default low-latency buffer underruns on busy phones, which is audible as crackle. */
+    try { this.ctx = new AC({ latencyHint: 'playback' }); } catch (e) { this.ctx = new AC(); }
     if (this.ctx.resume) this.ctx.resume();
+    this.g = { from: Math.max(level, MIN_GAIN), to: Math.max(level, MIN_GAIN), t0: 0, t1: 0 }; this.auto = false;
     this.nodes = buildBus(this.ctx, this.ctx.destination);
     this.kind = kind;
     this.idx = 0;
     this.tune = TUNES[kind] || null;
     this.next = this.ctx.currentTime + 0.2;
     this.master = this.nodes.master.gain;
-    this.master.setValueAtTime(Math.max(level, 0.01), this.ctx.currentTime);
+    this.master.setValueAtTime(Math.max(level, MIN_GAIN), this.ctx.currentTime);
     this.level = level;
     function pump() {
       var c = self.ctx;
       if (!c) return;
-      while (self.next < c.currentTime + 1.5) {
+      while (self.next < c.currentTime + 4) { // long look-ahead: survives the WebView throttling JS timers
         if (self.kind === 'birds') {
           self.next += birdPhrase(c, self.nodes.bus, self.next);
         } else {
@@ -337,12 +339,45 @@
     this.timer = setInterval(pump, 250);
     return true;
   };
-  Engine.prototype.setLevel = function (v) {
+  /* Gain automation helpers. Every change starts from the gain actually reached (tracked in g), so there is never a jump,
+     and uses ramps rather than restarting setTarget curves (cancel + re-target every tick made the level zipper). */
+  var MIN_GAIN = 0.0005;
+  function glideNow(g, now) {
+    if (now >= g.t1 || g.t1 <= g.t0) return g.to;
+    if (now <= g.t0) return g.from;
+    return g.from * Math.pow(g.to / g.from, (now - g.t0) / (g.t1 - g.t0));
+  }
+  function glideTo(param, g, now, target, dur) {
+    var cur = glideNow(g, now);
+    target = Math.max(target, MIN_GAIN);
+    param.cancelScheduledValues(now);
+    param.setValueAtTime(cur, now);
+    param.exponentialRampToValueAtTime(target, now + dur);
+    g.from = cur; g.to = target; g.t0 = now; g.t1 = now + dur;
+  }
+  /* Immediate-ish change (0.6 s smooth). Ignored while a long automatic ramp is running unless force. */
+  Engine.prototype.setLevel = function (v, force) {
     this.level = v;
+    if (!this.ctx || (this.auto && !force)) return;
+    if (force) this.auto = false;
+    glideTo(this.master, this.g, this.ctx.currentTime, v, 0.6);
+  };
+  /* Schedule the whole soft-wake ramp on the audio thread: level now -> 1 over `seconds`. It keeps rising smoothly even if
+     the page's timers are throttled (screen change, doze), so there is no catch-up jump afterwards. */
+  Engine.prototype.rampTo = function (level, seconds) {
     if (!this.ctx) return;
     var now = this.ctx.currentTime;
+    level = Math.max(level, MIN_GAIN);
     this.master.cancelScheduledValues(now);
-    this.master.setTargetAtTime(Math.max(v, 0.01), now, 0.5);
+    this.master.setValueAtTime(level, now);
+    if (seconds > 0.2 && level < 1) {
+      this.master.exponentialRampToValueAtTime(1, now + seconds);
+      this.g = { from: level, to: 1, t0: now, t1: now + seconds };
+      this.auto = true;
+    } else {
+      this.g = { from: level, to: level, t0: now, t1: now };
+      this.auto = false;
+    }
   };
   Engine.prototype.stop = function (immediate) {
     var c = this.ctx, self = this;
@@ -351,7 +386,7 @@
     this.ctx = null;
     if (immediate) { try { c.close(); } catch (e) {} return; }
     try {
-      var now = c.currentTime, cur = this.master.value;
+      var now = c.currentTime, cur = glideNow(this.g, now);
       this.master.cancelScheduledValues(now);
       this.master.setValueAtTime(cur, now);
       this.master.linearRampToValueAtTime(0, now + 0.4); // fade out, then tear down
@@ -396,8 +431,53 @@
     if (this.el) { this.el.onerror = null; this.el.onended = null; this.el.pause(); this.el.removeAttribute('src'); try { this.el.load(); } catch (e) {} this.el = null; }
   };
 
+  /* ---- real bird recordings (pre-recorded files, so no synthesis artefacts) ----
+     Plays bundled files back to back in random order through an <audio> element at the ramped volume.
+     onState('playing') once audio is running, 'failed' if there are no files or none will load. */
+  function RealBirds() { this.el = null; this.level = 1; this.order = []; this.i = 0; this.files = []; this.stopped = true; this.timer = null; }
+  RealBirds.prototype.available = function () { return !!(root.SW_BIRD_FILES && root.SW_BIRD_FILES.length); };
+  RealBirds.prototype.play = function (level, onState) {
+    var self = this, started = false, errors = 0;
+    this.stop();
+    this.stopped = false; this.level = level;
+    this.files = (root.SW_BIRD_FILES || []).slice();
+    if (!this.files.length) { onState('failed'); return; }
+    function shuffle() {
+      var a = [], k, j, t;
+      for (k = 0; k < self.files.length; k++) a.push(self.files[k]);
+      for (k = a.length - 1; k > 0; k--) { j = Math.floor(Math.random() * (k + 1)); t = a[k]; a[k] = a[j]; a[j] = t; }
+      self.order = a; self.i = 0;
+    }
+    function next() {
+      if (self.stopped) return;
+      if (self.i >= self.order.length) shuffle();
+      var el = new root.Audio();
+      self.el = el;
+      el.volume = Math.max(0, Math.min(1, self.level));
+      el.onplaying = function () { clearTimeout(self.timer); if (!started) { started = true; onState('playing'); } errors = 0; };
+      el.onended = function () { next(); };
+      el.onerror = function () {
+        clearTimeout(self.timer);
+        errors++;
+        if (errors >= self.files.length) { if (!started) onState('failed'); return; }
+        next();
+      };
+      el.src = 'audio/birds/' + self.order[self.i++];
+      var p = el.play();
+      if (p && p.catch) p.catch(function () {});
+      clearTimeout(self.timer);
+      if (!started) self.timer = setTimeout(function () { if (!started && !self.stopped) { self.stop(); onState('failed'); } }, 6000);
+    }
+    shuffle(); next();
+  };
+  RealBirds.prototype.setLevel = function (v) { this.level = v; if (this.el) this.el.volume = Math.max(0, Math.min(1, v)); };
+  RealBirds.prototype.stop = function () {
+    this.stopped = true; clearTimeout(this.timer);
+    if (this.el) { this.el.onerror = null; this.el.onended = null; this.el.onplaying = null; this.el.pause(); this.el.removeAttribute('src'); try { this.el.load(); } catch (e) {} this.el = null; }
+  };
+
   root.SW_AUDIO = {
-    Engine: Engine, StationPlayer: StationPlayer, TUNES: TUNES, TUNE_IDS: TUNE_IDS,
+    Engine: Engine, StationPlayer: StationPlayer, RealBirds: RealBirds, glideTo: glideTo, glideNow: glideNow, MIN_GAIN: MIN_GAIN, StationPlayer: StationPlayer, TUNES: TUNES, TUNE_IDS: TUNE_IDS,
     birdPhrase: birdPhrase, buildBus: buildBus, renderInto: renderInto, mtof: mtof, supported: !!AC,
     setNoise: function (on) { noiseOn = !!on; },
     inst: { pluck: pluck, marimba: marimba, shaker: shaker, hat: hat, kick: kick, bass: bass, pad: pad, synthPluck: synthPluck, lead: lead, piano: piano, bell: bell }

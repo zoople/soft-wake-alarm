@@ -3,7 +3,7 @@
 A soft-wake alarm for Android. Instead of firing at the alarm time, it begins **N minutes earlier** (default 10)
 and ramps **volume and screen brightness together** from near-zero to 100%, so a dark room brightens like a sunrise.
 
-**Version 0.2.0**
+**Version 0.3.0**
 
 ## How it behaves
 
@@ -14,8 +14,14 @@ and ramps **volume and screen brightness together** from near-zero to 100%, so a
 - Wake screen: your image, with a cycling quote on top. **No stop button.**
   - **Shift**: pick one of six radio stations (no code), then **Ready for the day** stops everything. Shift auto-ends after 1 hour.
   - **Snooze**: shows an 8-digit code you must type; then 10 more minutes at 100% volume and brightness.
-- Alarm sounds: birds, a radio station, or one of three generated tunes (acoustic, soft synth pop, piano and bells).
-  If a station can't be reached it falls back to a generated tune.
+- Alarm sounds: synthesised birds, **real bird recordings**, a radio station, one of three generated tunes (acoustic, soft synth pop,
+  piano and bells), or **Random** (a different one each morning). If a station can't be reached, or no recordings are bundled,
+  it falls back to a generated sound.
+- Volume starts near silent and rises on an equal-dB curve, reaching 100% exactly at the alarm time. The whole ramp is scheduled
+  on the audio thread, so a screen change or throttled page can't cause a catch-up jump. The wake screen shows live **Volume** and
+  **Brightness** bars, and in Shift a corner label shows when it will turn off.
+- Settings: choose 2 or 3 colours for the wake-screen gradient (used when no image is chosen).
+- Radio list shows station logos (SomaFM art, loaded when online; initials badge otherwise).
 
 ## Layout
 
@@ -33,6 +39,16 @@ Get `SoftWake.apk` from the latest release: <https://github.com/zoople/soft-wake
 ![QR code for the APK download](docs/SoftWake-download-qr.png)
 
 Then open the app, and under **Android setup** turn on every item.
+
+## Open items (unverified*)
+
+- **K-LOVE Eras**: EMF's player has no documented direct URL. The entry uses the pattern `maestro.emfcdn.com/stream_for/k-love-eras/<platform>/aac`;
+  the main `k-love` slug is listed by several directories, but the `k-love-eras` slug is a guess and needs testing on the phone*.
+  If it errors, find the real slug in klove.com's player network traffic and edit `js/stations.js`.
+- **Real birds**: no recordings are bundled yet. Add CC0/CC-BY clips to `app/src/main/assets/www/audio/birds/` and list them in
+  `js/birds.js` (see the README there). Until then "Real birds" plays the synthesised birds.
+- **Brightness snapping**: the app now re-applies brightness on resume/focus; whether the phone's own curve still jumps is untested on the device*.
+- iOS is parked: see `docs/IOS-PENDING.md`.
 
 ## Honest status
 

@@ -46,7 +46,8 @@
     </label>
     <fieldset>
       <legend>Alarm sound</legend>
-      <label class="opt"><input type="radio" name="sound" value="birds"> Birds</label>
+      <label class="opt"><input type="radio" name="sound" value="birds"> Birds (synthesised)</label>
+      <label class="opt"><input type="radio" name="sound" value="realbirds"> Real birds (recordings)</label>
       <label class="opt"><input type="radio" name="sound" value="station"> Radio station</label>
       <select id="stationId"></select>
       <label class="opt"><input type="radio" name="sound" value="tunes"> Generated tune</label>
@@ -56,7 +57,8 @@
         <option value="synth">Soft synth pop</option>
         <option value="piano">Piano and bells</option>
       </select>
-      <p class="hint">If the station can’t be reached, a generated tune plays instead.</p>
+      <label class="opt"><input type="radio" name="sound" value="random"> Random (a different one each morning)</label>
+      <p class="hint">Random picks from birds, real birds, the radio station and the generated tunes. If the station can’t be reached, or there are no bird recordings, a generated sound plays instead.</p>
       <div class="row"><button id="previewSound" type="button">Preview sound</button><button id="stopPreview" type="button" class="ghost">Stop</button></div>
     </fieldset>
   </section>
@@ -69,6 +71,19 @@
       <button id="imgClear" type="button" class="ghost">Remove</button>
     </div>
     <div id="imgMsg" class="hint"></div>
+  </section>
+
+  <section class="card">
+    <h2>Background gradient</h2>
+    <div id="gradPrev" class="imgprev"></div>
+    <p class="hint">Used when no wake image is chosen. Pick two colours, or three for a richer sweep (top to bottom).</p>
+    <div class="row">
+      <input id="g1" type="color" aria-label="Top colour">
+      <input id="g2" type="color" aria-label="Middle colour">
+      <input id="g3" type="color" aria-label="Bottom colour">
+    </div>
+    <label class="opt"><input id="g3on" type="checkbox"> Use three colours</label>
+    <div class="row"><button id="gradReset" type="button" class="ghost">Reset gradient</button></div>
   </section>
 
   <section class="card">
@@ -114,6 +129,7 @@
 <script src="js/core.js"></script>
 <script src="js/quotes.js"></script>
 <script src="js/stations.js"></script>
+<script src="js/birds.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/ui.js"></script>
 </body>

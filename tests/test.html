@@ -13,6 +13,7 @@
 <script src="../app/src/main/assets/www/js/core.js"></script>
 <script src="../app/src/main/assets/www/js/quotes.js"></script>
 <script src="../app/src/main/assets/www/js/stations.js"></script>
+<script src="../app/src/main/assets/www/js/birds.js"></script>
 <script src="../app/src/main/assets/www/js/audio.js"></script>
 <script>
 var pass = 0, fail = 0, out = document.getElementById('out');
@@ -36,7 +37,7 @@ function logicTests() {
   log(SW.rampFraction(t0, t0, t0 + 10 * M, true) === 1, 'hard (snooze) is immediately 1');
   var prev = -1, mono = true, i;
   for (i = 0; i <= 100; i++) { var v = SW.volumeFor(i / 100); if (v < prev) mono = false; prev = v; }
-  log(mono && SW.volumeFor(0) >= 0.01 && near(SW.volumeFor(1), 1, 1e-9), 'volume curve monotonic, floor 0.01, max 1');
+  log(mono && SW.volumeFor(0) > 0 && SW.volumeFor(0) <= 0.001 && near(SW.volumeFor(1), 1, 1e-9) && SW.volumeFor(0.5) < 0.05 && SW.volumeFor(0.9) < 0.5, 'volume curve: near-silent start, monotonic, equal-dB (quiet until late), exactly 1 at the end');
   log(SW.brightnessFor(0) === 0.01 && SW.brightnessFor(1) === 1 && near(SW.brightnessFor(0.5), 0.5, 1e-9), 'brightness curve');
 
   var code = SW.makeCode();
@@ -80,7 +81,10 @@ function logicTests() {
   log(SW_QUOTES.length >= 100, 'starter quotes >= 100', SW_QUOTES.length);
   var bad = SW_QUOTES.filter(function (q) { return !q[0] || !q[1]; });
   log(bad.length === 0, 'every quote has text and an author/Anonymous');
-  log(SW_STATIONS.length === 6, 'six stations');
+  log(SW_STATIONS.length === 7 && SW_STATIONS.some(function (s) { return s.id === 'kloveeras'; }) && SW_STATIONS.some(function (s) { return s.id === 'klove'; }), 'seven stations incl. K-LOVE Eras and K-LOVE');
+  log(SW_STATIONS.filter(function (s) { return s.id.indexOf('klove') < 0; }).every(function (s) { return /^https:\/\/api\.somafm\.com\/logos\/256\//.test(s.logo); }), 'SomaFM stations have logo URLs');
+  log(/^linear-gradient\(180deg, #[0-9a-f]{6} 0%, #[0-9a-f]{6} 100%\)$/i.test(SW.gradientCss(['#112233', '#445566'])) && /50%/.test(SW.gradientCss(['#112233', '#445566', '#778899'])) && SW.gradientCss(['red']) === SW.gradientCss(SW.DEFAULTS.gradient) && SW.gradientCss(null) === SW.gradientCss(SW.DEFAULTS.gradient), 'gradient CSS: 2 or 3 colours, bad input -> default');
+  log(SW.clockText(new Date(2026, 11, 4, 7, 5).getTime()) === '07:05', 'clock text HH:MM');
   localStorage.clear();
 }
 
@@ -156,6 +160,25 @@ async function audioTests() {
     for (j = 8820; j < 44100 * 3; j++) m = Math.max(m, Math.abs(nb[j]));
     log(s0 < 0.0015 && s1 < 0.0003 && m > 0.01, nm + ': starts at zero, ends silent', 'start=' + s0.toFixed(5) + ' end=' + s1.toFixed(5) + ' peak=' + m.toFixed(3));
   }
+  // level automation (what setLevel / rampTo do on the master gain) must not click or jump
+  (function () { })();
+  var gc = new OfflineAudioContext(1, 44100 * 24, 44100), gosc = gc.createOscillator(), gg = gc.createGain(), gst = { from: SW.VOL_MIN, to: SW.VOL_MIN, t0: 0, t1: 0 }, gi;
+  gosc.frequency.value = 220; gosc.connect(gg); gg.connect(gc.destination); gg.gain.setValueAtTime(SW.VOL_MIN, 0); gosc.start(0);
+  for (gi = 0; gi < 40; gi++) SW_AUDIO.glideTo(gg.gain, gst, gi * 0.5, SW.volumeFor(gi / 40), 0.6); // 0.5 s ticks, like wake.js
+  SW_AUDIO.glideTo(gg.gain, gst, 20, 1, 0.6);                                                      // "Shift": jump to full, smoothed
+  var gb = await gc.startRendering(), gd = gb.getChannelData(0), gmax = 0, gstep = 0;
+  for (gi = 1; gi < gd.length; gi++) gmax = Math.max(gmax, Math.abs(gd[gi]));
+  r = scan(gb, 0.5, 23);
+  log(r.clicks === 0, 'gain automation (setLevel ticks + Shift jump): no clicks', 'clicks=' + r.clicks + ' worst x' + r.worst.toFixed(1));
+  function rmsAt(sec) { var a = Math.floor(sec * 44100), q = 0, k; for (k = 0; k < 2205; k++) q += gd[a + k] * gd[a + k]; return Math.sqrt(q / 2205); }
+  log(rmsAt(0.5) < 0.001 && rmsAt(10) < 0.08 * 0.8 && rmsAt(23) > 0.6, 'gain ramp: starts near silent, still quiet half way, full at the end', rmsAt(0.5).toFixed(5) + ' / ' + rmsAt(10).toFixed(4) + ' / ' + rmsAt(23).toFixed(3));
+  // whole ramp scheduled on the audio thread (Engine.rampTo): same curve, no JS ticks needed
+  var rc = new OfflineAudioContext(1, 44100 * 12, 44100), ro = rc.createOscillator(), rg = rc.createGain();
+  ro.frequency.value = 220; ro.connect(rg); rg.connect(rc.destination);
+  rg.gain.setValueAtTime(SW.VOL_MIN, 0); rg.gain.exponentialRampToValueAtTime(1, 10); ro.start(0);
+  var rb = (await rc.startRendering()).getChannelData(0);
+  function rms2(sec) { var a = Math.floor(sec * 44100), q = 0, k; for (k = 0; k < 2205; k++) q += rb[a + k] * rb[a + k]; return Math.sqrt(q / 2205); }
+  log(near(rms2(5) / rms2(10.5), SW.volumeFor(0.5), 0.01) && near(rms2(10.5), 0.7071, 0.02), 'audio-thread exponential ramp matches the volume curve', (rms2(5) / rms2(10.5)).toFixed(4) + ' vs ' + SW.volumeFor(0.5).toFixed(4));
   // self-check: the detector must catch a deliberate click
   var sr = 44100, test = new OfflineAudioContext(1, sr * 3, sr), o = test.createOscillator(), g = test.createGain();
   o.frequency.value = 330; g.gain.setValueAtTime(0.3, 0); g.gain.setValueAtTime(0, 1.5); g.gain.setValueAtTime(0.3, 1.5005);
@@ -188,6 +211,46 @@ async function wakeTests() {
   log(near(parseFloat($in(f, 'dim').style.opacity), 0.5, 0.02), 'screen dim overlay tracks brightness (browser stand-in)');
   log(!!w.engine.ctx && /tunes|piano/.test(w.state.sound || ''), 'tune sound started', w.state.sound);
   log($in(f, 'qtext').textContent.length > 5, 'quote shown');
+  log(/%$/.test($in(f, 'mVolT').textContent) && /%$/.test($in(f, 'mBriT').textContent) && parseInt($in(f, 'mBriT').textContent, 10) >= 45 && parseInt($in(f, 'mVolT').textContent, 10) >= 45, 'volume and brightness bars show progress', $in(f, 'mVolT').textContent + ' / ' + $in(f, 'mBriT').textContent);
+  log(w.engine.auto === true, 'ramp is scheduled on the audio thread');
+  log($in(f, 'offAt').hidden, 'timeout corner hidden before Shift');
+  log(/linear-gradient/.test($in(f, 'img').style.backgroundImage) && $in(f, 'img').className === 'default', 'default gradient applied (no image)');
+  w.finish('ready', 'x'); f.remove();
+
+  // custom 2-colour gradient
+  SW.saveSettings(Object.assign(SW.getSettings(), { gradient: ['#102030', '#a0b0c0'] }));
+  now = Date.now();
+  f = await openWake('start=' + now + '&end=' + (now + 600000));
+  w = f.contentWindow.SW_WAKE;
+  log(/rgb\(16, 32, 48\)/.test($in(f, 'img').style.backgroundImage) && /rgb\(160, 176, 192\)/.test($in(f, 'img').style.backgroundImage), 'custom gradient colours used on wake screen');
+  w.finish('ready', 'x'); f.remove();
+
+  // Real birds with no recordings bundled -> falls back to synthesised birds
+  SW.saveSettings(Object.assign(SW.getSettings(), { sound: 'realbirds', gradient: SW.DEFAULTS.gradient }));
+  now = Date.now();
+  f = await openWake('start=' + now + '&end=' + (now + 600000));
+  w = f.contentWindow.SW_WAKE;
+  await sleep(600);
+  log(!!w.engine.ctx && w.engine.kind === 'birds', 'real birds with no recordings falls back to synth birds', w.state.sound);
+  w.finish('ready', 'x'); f.remove();
+
+  // Random: always resolves to a working sound
+  var seen = {}, rn;
+  SW.saveSettings(Object.assign(SW.getSettings(), { sound: 'random', stationId: 'nosuch' }));
+  for (rn = 0; rn < 8; rn++) {
+    now = Date.now();
+    f = await openWake('start=' + now + '&end=' + (now + 600000));
+    w = f.contentWindow.SW_WAKE;
+    await sleep(150);
+    seen[w.state.picked] = 1;
+    if (!(w.engine.ctx || w.state.picked === 'station')) seen.BAD = 1;
+    w.finish('ready', 'x'); f.remove();
+  }
+  log(!seen.BAD && Object.keys(seen).length >= 2, 'random alarm sound picks varied, working sounds', Object.keys(seen).join(','));
+  SW.saveSettings(Object.assign(SW.getSettings(), { sound: 'tunes', tune: 'piano', stationId: 'indiepop' }));
+  now = Date.now();
+  f = await openWake('start=' + (now - 300000) + '&end=' + (now + 300000));
+  w = f.contentWindow.SW_WAKE;
   var q1 = $in(f, 'qtext').textContent;
   await sleep(6500);
   log($in(f, 'qtext').textContent !== q1, 'quote cycles (every 5 s here)');
@@ -212,8 +275,9 @@ async function wakeTests() {
   w = f.contentWindow.SW_WAKE;
   $in(f, 'btnShift').click();
   var btns = $in(f, 'stationList').querySelectorAll('button');
-  log(!$in(f, 'ovShift').hidden && btns.length === 6, 'Shift lists six stations', btns.length);
+  log(!$in(f, 'ovShift').hidden && btns.length === 7, 'Shift lists seven stations', btns.length);
   log(w.state.level >= 0.99, 'Shift jumps to full level', w.state.level.toFixed(2));
+  log(!$in(f, 'offAt').hidden && /^Turns off at \d\d:\d\d$/.test($in(f, 'offAt').textContent) && Math.abs(w.state.offAt - Date.now() - 3600000) < 5000, 'Shift shows when it turns off (corner)', $in(f, 'offAt').textContent);
   log(!/code/i.test($in(f, 'ovShift').textContent), 'Shift needs no code');
   $in(f, 'btnReady').click();
   log(w.state.ended === 'ready' && !w.engine.ctx, 'Ready for the day ends everything');

@@ -21,6 +21,7 @@ import org.json.JSONObject;
 public class Bridge {
     private final Activity act;
     private int savedVolume = -1;
+    private volatile float lastBrightness = -1f;
 
     Bridge(Activity a) {
         act = a;
@@ -44,6 +45,7 @@ public class Bridge {
 
     @JavascriptInterface
     public void setBrightness(final float f) {
+        lastBrightness = f;
         act.runOnUiThread(new Runnable() {
             public void run() {
                 WindowManager.LayoutParams lp = act.getWindow().getAttributes();
@@ -59,6 +61,19 @@ public class Bridge {
         if (savedVolume < 0) savedVolume = am.getStreamVolume(AudioManager.STREAM_MUSIC);
         am.setStreamVolume(AudioManager.STREAM_MUSIC,
                 am.getStreamMaxVolume(AudioManager.STREAM_MUSIC), 0);
+    }
+
+    /** The OS can drop a window brightness override when the screen is switched, locked or unlocked. Put it back at once. */
+    void reapplyBrightness() {
+        final float f = lastBrightness;
+        if (f < 0) return;
+        act.runOnUiThread(new Runnable() {
+            public void run() {
+                WindowManager.LayoutParams lp = act.getWindow().getAttributes();
+                lp.screenBrightness = Math.max(0.01f, Math.min(1f, f));
+                act.getWindow().setAttributes(lp);
+            }
+        });
     }
 
     void restoreVolume() {

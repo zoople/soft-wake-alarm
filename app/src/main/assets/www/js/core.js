@@ -2,12 +2,13 @@
 (function (root) {
   'use strict';
 
-  var APP_VERSION = '0.2.0'; // keep in sync with versionName in app/build.gradle
+  var APP_VERSION = '0.3.0'; // keep in sync with versionName in app/build.gradle
   var MIN = 60000;
 
   var DEFAULTS = {
     rampMin: 10,          // minutes of soft wake before the alarm time
-    sound: 'birds',       // 'birds' | 'station' | 'tunes'
+    sound: 'birds',       // 'birds' | 'realbirds' | 'station' | 'tunes' | 'random'
+    gradient: ['#1b2a4e', '#b0587f', '#ffd27f'], // wake-screen background when no image is chosen (2 or 3 colours)
     stationId: 'indiepop',
     tune: 'random',       // 'random' | 'acoustic' | 'synth' | 'piano'
     snoozeMin: 10,
@@ -39,6 +40,18 @@
     var s = store.get('sw.settings', {}), out = {}, k;
     for (k in DEFAULTS) { if (DEFAULTS.hasOwnProperty(k)) out[k] = s.hasOwnProperty(k) ? s[k] : DEFAULTS[k]; }
     return out;
+  }
+  /* CSS for the wake-screen gradient from 2-3 hex colours; falls back to the default if anything is invalid. */
+  function gradientCss(cols) {
+    var ok = [], i, d = DEFAULTS.gradient;
+    if (cols && cols.length) for (i = 0; i < cols.length && ok.length < 3; i++) if (/^#[0-9a-fA-F]{6}$/.test(cols[i] || '')) ok.push(cols[i]);
+    if (ok.length < 2) ok = d.slice();
+    return ok.length === 2 ? 'linear-gradient(180deg, ' + ok[0] + ' 0%, ' + ok[1] + ' 100%)'
+      : 'linear-gradient(180deg, ' + ok[0] + ' 0%, ' + ok[1] + ' 50%, ' + ok[2] + ' 100%)';
+  }
+  function clockText(ms) {
+    var d = new Date(ms), h = d.getHours(), m = d.getMinutes();
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
   }
   function saveSettings(s) { return store.set('sw.settings', s); }
 
@@ -166,8 +179,10 @@
     var f = (now - start) / (end - start);
     return f < 0 ? 0 : (f > 1 ? 1 : f);
   }
-  /* Perceptual curve: slow start, max at 1. Floor keeps the very first sound audible-but-faint. */
-  function volumeFor(f) { return f <= 0 ? 0.01 : 0.01 + 0.99 * f * f; }
+  /* Perceptual curve: equal dB per minute (the ear hears loudness logarithmically), from VOL_MIN (about -66 dB, barely
+     there) at f=0 to exactly 1 at f=1. audio.js schedules this same curve on the audio thread (exponential ramp). */
+  var VOL_MIN = 0.0005;
+  function volumeFor(f) { return f <= 0 ? VOL_MIN : (f >= 1 ? 1 : VOL_MIN * Math.pow(1 / VOL_MIN, f)); }
   function brightnessFor(f) { return f < 0.01 ? 0.01 : (f > 1 ? 1 : f); }
 
   /* ---- snooze code ---- */
@@ -186,11 +201,11 @@
 
   var SW = {
     VERSION: APP_VERSION, MIN: MIN, DEFAULTS: DEFAULTS, store: store,
-    getSettings: getSettings, saveSettings: saveSettings,
+    getSettings: getSettings, saveSettings: saveSettings, gradientCss: gradientCss, clockText: clockText,
     getAlarms: getAlarms, saveAlarms: saveAlarms, deleteAlarm: deleteAlarm, pruneAlarms: pruneAlarms,
     occurrences: occurrences, buildSchedule: buildSchedule, pushSchedule: pushSchedule,
     markFired: markFired, addSnooze: addSnooze,
-    rampFraction: rampFraction, volumeFor: volumeFor, brightnessFor: brightnessFor,
+    rampFraction: rampFraction, volumeFor: volumeFor, VOL_MIN: VOL_MIN, brightnessFor: brightnessFor,
     makeCode: makeCode, codeMatches: codeMatches, dateStr: dateStr, pad: pad
   };
   root.SW = SW;

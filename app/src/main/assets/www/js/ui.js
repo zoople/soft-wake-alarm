@@ -102,15 +102,41 @@
     $('tune').value = S.tune; $('tune').onchange = function () { S.tune = $('tune').value; persistSettings(); };
   })();
 
+  /* ---- background gradient ---- */
+  (function () {
+    var g1 = $('g1'), g2 = $('g2'), g3 = $('g3'), on = $('g3on'), prev = $('gradPrev');
+    function cur() {
+      var d = SW.DEFAULTS.gradient, g = (S.gradient && S.gradient.length >= 2) ? S.gradient : d;
+      return [g[0], g[1], g[2] || null];
+    }
+    function show() {
+      var c = cur(); g1.value = c[0];
+      if (c[2]) { g2.value = c[1]; g3.value = c[2]; on.checked = true; g3.disabled = false; }
+      else { g2.value = c[1]; g3.value = SW.DEFAULTS.gradient[2]; on.checked = false; g3.disabled = true; }
+      prev.style.backgroundImage = SW.gradientCss(S.gradient); prev.textContent = '';
+    }
+    function save() { S.gradient = on.checked ? [g1.value, g2.value, g3.value] : [g1.value, g2.value]; persistSettings(); show(); }
+    g1.onchange = g2.onchange = g3.onchange = on.onchange = save;
+    $('gradReset').onclick = function () { S.gradient = SW.DEFAULTS.gradient.slice(); persistSettings(); show(); };
+    show();
+  })();
+
   /* ---- sound preview ---- */
-  var pEngine = new SW_AUDIO.Engine(), pRadio = new SW_AUDIO.StationPlayer();
-  function stopPreview() { pEngine.stop(); pRadio.stop(); }
+  var pEngine = new SW_AUDIO.Engine(), pRadio = new SW_AUDIO.StationPlayer(), pRealBirds = new SW_AUDIO.RealBirds();
+  function stopPreview() { pEngine.stop(); pRadio.stop(); pRealBirds.stop(); }
   $('stopPreview').onclick = stopPreview;
   $('previewSound').onclick = function () {
     stopPreview();
     var tune = SW_AUDIO.TUNES[S.tune] ? S.tune : SW_AUDIO.TUNE_IDS[Math.floor(Math.random() * 3)];
-    if (S.sound === 'birds') pEngine.start('birds', 0.6);
-    else if (S.sound === 'tunes') pEngine.start(tune, 0.6);
+    var kind = S.sound;
+    if (kind === 'random') {
+      var pool = ['birds', 'tunes', 'station'];
+      if (pRealBirds.available()) pool.push('realbirds');
+      kind = pool[Math.floor(Math.random() * pool.length)];
+    }
+    if (kind === 'birds') pEngine.start('birds', 0.6);
+    else if (kind === 'realbirds') pRealBirds.play(0.6, function (s) { if (s === 'failed') { pRealBirds.stop(); pEngine.start('birds', 0.6); } });
+    else if (kind === 'tunes') pEngine.start(tune, 0.6);
     else {
       var k, found = null;
       for (k = 0; k < st.length; k++) if (st[k].id === S.stationId) found = st[k];

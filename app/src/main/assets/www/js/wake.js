@@ -29,6 +29,7 @@
   };
   var engine = new SW_AUDIO.Engine();
   var radio = new SW_AUDIO.StationPlayer();
+  var birdsReal = new SW_AUDIO.RealBirds();
 
   /* ---- bookkeeping: mark this occurrence fired, drop a one-off alarm, queue the following ones ---- */
   (function bookkeeping() {
@@ -44,7 +45,7 @@
 
   /* ---- image + quotes ---- */
   var img = $('img'), dataUrl = SW.store.raw('sw.image');
-  if (dataUrl) { img.style.backgroundImage = 'url("' + dataUrl + '")'; } else { img.className = 'default'; }
+  if (dataUrl) { img.style.backgroundImage = 'url("' + dataUrl + '")'; } else { img.className = 'default'; img.style.backgroundImage = SW.gradientCss(S.gradient); }
 
   var quoteEl = $('quote'), qtext = $('qtext'), qauthor = $('qauthor');
   quoteEl.style.fontSize = S.quoteSize + 'px';
@@ -88,19 +89,36 @@
   }
   function startEngine(kind) {
     state.sound = kind;
-    if (!engine.start(kind, state.level || 0.01)) state.sound = 'none';
+    if (!engine.start(kind, state.level || SW.VOL_MIN)) { state.sound = 'none'; return; }
+    if (!state.shift && !L.hard) engine.rampTo(state.level || SW.VOL_MIN, (L.end - Date.now()) / 1000); // whole ramp scheduled in the audio graph
   }
   function findStation(id) {
     var i;
     for (i = 0; i < root.SW_STATIONS.length; i++) if (root.SW_STATIONS[i].id === id) return root.SW_STATIONS[i];
     return null;
   }
+  function startRealBirds() {
+    state.sound = 'realbirds';
+    birdsReal.play(state.level || SW.VOL_MIN, function (st) {
+      if (st === 'failed' && !state.ended) { birdsReal.stop(); if (!engine.ctx) startEngine('birds'); } // no recordings / unreadable: synth birds
+    });
+  }
+  function resolveSound() {
+    var s = S.sound, pool;
+    if (s !== 'random') return s;
+    pool = ['birds', 'tunes'];
+    if (birdsReal.available()) pool.push('realbirds');
+    if (root.navigator.onLine !== false && findStation(S.stationId)) pool.push('station');
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
   function startAlarmSound() {
-    if (S.sound === 'station') {
+    var kind = resolveSound();
+    state.picked = kind;
+    if (kind === 'station') {
       var st = findStation(S.stationId);
       if (st && root.navigator.onLine !== false) {
         state.sound = 'station:' + st.id;
-        radio.play(st, state.level || 0.01, function (s) {
+        radio.play(st, state.level || SW.VOL_MIN, function (s) {
           state.stationState = s;
           if (s === 'failed' || s === 'dropped') { radio.stop(); if (!state.ended && !state.station && !engine.ctx) startEngine(pickTune()); }
         });
@@ -109,7 +127,8 @@
       startEngine(pickTune()); // unreachable: fall back to the generated tunes
       return;
     }
-    startEngine(S.sound === 'birds' ? 'birds' : pickTune());
+    if (kind === 'realbirds') { startRealBirds(); return; }
+    startEngine(kind === 'birds' ? 'birds' : pickTune());
   }
 
   /* ---- ramp ---- */
@@ -120,8 +139,11 @@
     var v = SW.volumeFor(f), br = SW.brightnessFor(f);
     state.level = v; state.brightness = br;
     if (Native) { Native.setBrightness(br); } else { dim.style.opacity = String(1 - br); }
-    engine.setLevel(v);
+    if (state.shift || L.hard) engine.setLevel(v, true); // ordinary ramp runs on the audio thread (see rampTo below)
     radio.setLevel(v);
+    $('mVol').style.width = Math.round(f * 100) + '%'; $('mVolT').textContent = Math.round(f * 100) + '%';
+    $('mBri').style.width = Math.round(br * 100) + '%'; $('mBriT').textContent = Math.round(br * 100) + '%';
+    birdsReal.setLevel(v);
   }
   if (Native) Native.maxVolume();
   state.level = SW.volumeFor(SW.rampFraction(Date.now(), L.start, L.end, L.hard));
@@ -132,7 +154,7 @@
   /* ---- ending ---- */
   function stopAll() {
     clearInterval(rampTimer); clearInterval(quoteTimer); clearTimeout(state.shiftTimer);
-    engine.stop(); radio.stop();
+    engine.stop(); radio.stop(); birdsReal.stop();
   }
   function finish(kind, text) {
     if (state.ended) return;
@@ -145,10 +167,13 @@
   }
 
   /* ---- Shift ---- */
+  function showOffAt() { var el = $('offAt'); el.textContent = 'Turns off at ' + SW.clockText(state.offAt); el.hidden = false; }
   function openShift() {
     if (!state.shift) { // the 1-hour countdown starts on first Shift
       state.shift = true;
       state.shiftTimer = setTimeout(function () { finish('shift-timeout', 'Good morning'); }, S.shiftMaxMin * 60000);
+      state.offAt = Date.now() + S.shiftMaxMin * 60000;
+      showOffAt();
       tick();
     }
     $('shiftMsg').textContent = '';
@@ -157,9 +182,21 @@
   var list = $('stationList'), buttons = {};
   (function buildStations() {
     var i;
+    function badge(st) {
+      var d = doc.createElement('span'), words = st.name.replace(/[^A-Za-z0-9 ]/g, '').split(' '), t = '', k;
+      for (k = 0; k < words.length && t.length < 2; k++) if (words[k]) t += words[k].charAt(0).toUpperCase();
+      d.className = 'logo'; d.style.background = st.color || '#556'; d.textContent = t;
+      if (st.logo) {
+        var im = new root.Image();
+        im.onload = function () { d.textContent = ''; d.style.background = '#fff2'; d.appendChild(im); };
+        im.src = st.logo; // if it fails to load the initials badge simply stays
+      }
+      return d;
+    }
     function mk(st) {
-      var btn = doc.createElement('button');
-      btn.type = 'button'; btn.textContent = st.name;
+      var btn = doc.createElement('button'), nm = doc.createElement('span');
+      btn.type = 'button'; nm.className = 'nm'; nm.textContent = st.name;
+      btn.appendChild(badge(st)); btn.appendChild(nm);
       btn.onclick = function () { chooseStation(st); };
       buttons[st.id] = btn;
       list.appendChild(btn);
@@ -173,7 +210,7 @@
       state.stationState = s;
       if (state.ended) return;
       if (s === 'playing') {
-        engine.stop();
+        engine.stop(); birdsReal.stop();
         state.sound = 'station:' + st.id; state.station = st.id;
         for (k in buttons) buttons[k].className = '';
         buttons[st.id].className = 'playing';

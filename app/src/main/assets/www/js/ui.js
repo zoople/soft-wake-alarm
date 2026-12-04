@@ -119,7 +119,7 @@
     var st = root.SW_BIRDS.refresh(), n = st.files.length, total = root.SW_BIRDS.sources.length, txt;
     if (!st.native) txt = 'Downloading bird calls works in the Android app only.';
     else if (st.busy) txt = 'Downloading\u2026 ' + st.percent + '%' + (st.current ? ' (' + st.current + ')' : '');
-    else if (n === 0) txt = 'No bird calls on this phone yet.';
+    else if (n === 0) txt = 'No bird calls on this phone yet. They download by themselves when you open the app with internet.';
     else txt = n + ' of ' + total + ' calls ready.' + (root.SW_BIRD_FILES.length ? ' Real birds is available.' : ' All are switched off below, so Real birds is unavailable.');
     if (st.error && !st.busy) txt += ' Problem: ' + st.error;
     $('birdsStatus').textContent = txt;
@@ -172,8 +172,13 @@
   })();
   (function () {
     $('birdsGet').onclick = function () { root.SW_BIRDS.download(); setTimeout(renderBirds, 200); };
-    $('birdsDel').onclick = function () { root.SW_BIRDS.remove(); renderBirds(); };
+    $('birdsDel').onclick = function () { root.SW_BIRDS.remove(); S.birdsNoAuto = true; persistSettings(); renderBirds(); };
     renderBirds();
+    /* no button needed: when the app opens and calls are missing, fetch them quietly (once per open; Delete turns this off) */
+    var st0 = root.SW_BIRDS.status();
+    if (st0.native && !st0.busy && st0.files.length < root.SW_BIRDS.sources.length && !S.birdsNoAuto) {
+      setTimeout(function () { var s2 = root.SW_BIRDS.status(); if (!s2.busy) { root.SW_BIRDS.download(); renderBirds(); } }, 2500);
+    }
   })();
 
   /* ---- wake-up extras: torch and stats display ---- */

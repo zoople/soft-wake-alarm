@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
 
-  var APP_VERSION = '0.8.2'; // keep in sync with versionName in app/build.gradle
+  var APP_VERSION = '0.9.0'; // keep in sync with versionName in app/build.gradle
   var MIN = 60000;
 
   var DEFAULTS = {
@@ -13,6 +13,10 @@
     birdsOff: [],         // downloaded bird calls the user switched off (file names)
     birdsNoAuto: false,   // true after Delete: don't re-download automatically
     birdGap: 8,           // average seconds of quiet between real bird calls (1 to 60)
+    briMin: 0,            // screen brightness at 0% of the ramp (fraction of the screen's range, 0.01 to 1)
+    briMax: 1,            // screen brightness at 100%
+    torchMin: 1,          // torch level at 0% of the ramp (hardware level; 0 = off)
+    torchMax: 0,          // torch level at 100% (hardware level; 0 = the phone's maximum)
     showStats: true,      // show the Volume / Brightness / Torch bars on the wake screen
     stationId: 'indiepop',
     tune: 'random',       // 'random' | 'acoustic' | 'synth' | 'piano'
@@ -188,7 +192,21 @@
      there) at f=0 to exactly 1 at f=1. audio.js schedules this same curve on the audio thread (exponential ramp). */
   var VOL_MIN = 0.0005;
   function volumeFor(f) { return f <= 0 ? VOL_MIN : (f >= 1 ? 1 : VOL_MIN * Math.pow(1 / VOL_MIN, f)); }
-  function brightnessFor(f) { return f < 0.01 ? 0.01 : (f > 1 ? 1 : f); }
+  /* lo/hi = what the user chose as 0% and 100% brightness (default 0 and 1 = the whole range). */
+  function brightnessFor(f, lo, hi) {
+    if (lo === undefined || lo === null) lo = 0;
+    if (hi === undefined || hi === null) hi = 1;
+    lo = Math.max(0, Math.min(1, lo)); hi = Math.max(lo, Math.min(1, hi));
+    var g = f < 0 ? 0 : (f > 1 ? 1 : f);
+    return Math.max(0.01, lo + g * (hi - lo)); // 0.01 = the lowest the screen goes without switching off
+  }
+  /* torch hardware level for ramp fraction f. lo/hi = levels the user chose for 0% and 100% (hi 0 = phone's maximum). */
+  function torchLevelFor(f, lo, hi, max) {
+    lo = Math.max(0, Math.min(max, Math.round(lo || 0)));
+    hi = (!hi || hi > max) ? max : Math.max(lo, Math.round(hi));
+    var g = f < 0 ? 0 : (f > 1 ? 1 : f);
+    return Math.max(0, Math.min(max, Math.round(lo + g * (hi - lo))));
+  }
 
   /* ---- snooze code ---- */
   function makeCode() {
@@ -210,7 +228,7 @@
     getAlarms: getAlarms, saveAlarms: saveAlarms, deleteAlarm: deleteAlarm, pruneAlarms: pruneAlarms,
     occurrences: occurrences, buildSchedule: buildSchedule, pushSchedule: pushSchedule,
     markFired: markFired, addSnooze: addSnooze,
-    rampFraction: rampFraction, volumeFor: volumeFor, VOL_MIN: VOL_MIN, brightnessFor: brightnessFor,
+    rampFraction: rampFraction, volumeFor: volumeFor, VOL_MIN: VOL_MIN, brightnessFor: brightnessFor, torchLevelFor: torchLevelFor,
     makeCode: makeCode, codeMatches: codeMatches, dateStr: dateStr, pad: pad
   };
   root.SW = SW;

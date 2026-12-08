@@ -87,6 +87,21 @@
   </section>
 
   <section class="card">
+    <h2>Torch and screen range</h2>
+    <p class="hint">Choose what 0% and 100% mean. The wake-up goes between the two.</p>
+    <h3 class="sub">Screen brightness</h3>
+    <label>0% is: <b id="briMinVal"></b><input id="briMin" type="range" min="1" max="100" step="1"></label>
+    <label>100% is: <b id="briMaxVal"></b><input id="briMax" type="range" min="1" max="100" step="1"></label>
+    <div id="torchRange">
+      <h3 class="sub">Torch</h3>
+      <label>0% is: <b id="torMinVal"></b><input id="torMin" type="range" min="0" max="1" step="1"></label>
+      <label>100% is: <b id="torMaxVal"></b><input id="torMax" type="range" min="1" max="1" step="1"></label>
+      <p id="torRangeHint" class="hint"></p>
+    </div>
+    <ul class="hint" style="padding-left:18px"><li>Slide to preview: the screen or torch changes as you drag, then goes back after a few seconds.</li><li>Left end is the hardware’s lowest setting, right end its highest.</li></ul>
+  </section>
+
+  <section class="card">
     <h2>Wake-up extras</h2>
     <label class="opt"><input id="torchOn" type="checkbox"> Ramp the torch up with the wake-up (0% to 100%)</label>
     <p id="torchHint" class="hint"></p>

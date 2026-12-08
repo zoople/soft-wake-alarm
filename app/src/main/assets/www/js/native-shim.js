@@ -23,6 +23,8 @@
     downloadBirds: function () {}, deleteBirds: function () {},
     torchLevels: function () { return 0; },            // no torch control on iOS 9
     setTorch: function () { return 0; },
+    setTorchLevel: function () { return 0; },
+    resetBrightness: function () { },
     permStatus: function () { return '{}'; },
     openPerm: function () {}
   };

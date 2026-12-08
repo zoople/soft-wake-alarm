@@ -137,7 +137,7 @@
   function tick() {
     if (state.ended) return;
     var f = state.shift ? 1 : SW.rampFraction(Date.now(), L.start, L.end, L.hard);
-    var v = SW.volumeFor(f), br = SW.brightnessFor(f);
+    var v = SW.volumeFor(f), br = SW.brightnessFor(f, S.briMin, S.briMax);
     state.level = v; state.brightness = br;
     if (Native) { Native.setBrightness(br); } else { dim.style.opacity = String(1 - br); }
     if (state.shift || L.hard) engine.setLevel(v, true); // ordinary ramp runs on the audio thread (see rampTo below)
@@ -146,7 +146,10 @@
     $('mBri').style.width = Math.round(br * 100) + '%'; $('mBriT').textContent = Math.round(br * 100) + '%';
     /* torch: ramps with the screen brightness. In radio mode (Shift) the person is awake, so it goes off. */
     if (torchMax > 0) {
-      var tl = state.shift ? Native.setTorch(0) : Native.setTorch(f);
+      var tl;
+      if (state.shift) tl = Native.setTorchLevel ? Native.setTorchLevel(0) : Native.setTorch(0);
+      else if (torchMax > 1 && Native.setTorchLevel) tl = Native.setTorchLevel(SW.torchLevelFor(f, S.torchMin, S.torchMax, torchMax));
+      else tl = Native.setTorch(f);
       $('mTorRow').hidden = false;
       if (torchMax > 1) { $('mTor').style.width = Math.round(tl / torchMax * 100) + '%'; $('mTorT').textContent = Math.round(tl / torchMax * 100) + '%'; }
       else { $('mTor').style.width = tl ? '100%' : '0%'; $('mTorT').textContent = tl ? 'On' : 'Off'; }

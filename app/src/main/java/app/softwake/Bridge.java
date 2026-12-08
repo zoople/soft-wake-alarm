@@ -47,6 +47,19 @@ public class Bridge {
         return s == null ? "" : s;
     }
 
+    /** Gives screen brightness back to the system setting (used after a preview in Settings). */
+    @JavascriptInterface
+    public void resetBrightness() {
+        lastBrightness = -1;
+        act.runOnUiThread(new Runnable() {
+            public void run() {
+                WindowManager.LayoutParams lp = act.getWindow().getAttributes();
+                lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                act.getWindow().setAttributes(lp);
+            }
+        });
+    }
+
     @JavascriptInterface
     public void setBrightness(final float f) {
         lastBrightness = f;
@@ -182,6 +195,15 @@ public class Bridge {
         if (f <= 0.02f) level = 0;
         else if (torchMax > 1) level = Math.max(1, Math.min(torchMax, Math.round(f * torchMax)));
         else level = f >= 0.5f ? 1 : 0;
+        return setTorchLevel(level);
+    }
+
+    /** Exact hardware level: 0 = off, 1..torchLevels() = brightness step (on/off phones: any level above 0 = on). Returns the level set. */
+    @JavascriptInterface
+    public synchronized int setTorchLevel(int level) {
+        torchInit();
+        if (torchMax <= 0) return 0;
+        level = Math.max(0, Math.min(torchMax, level));
         if (level == torchNow) return level;
         try {
             if (level == 0) cam.setTorchMode(torchId, false);

@@ -181,6 +181,48 @@
     }
   })();
 
+  /* ---- what 0% and 100% mean for the screen and the torch ---- */
+  (function () {
+    var bMin = $('briMin'), bMax = $('briMax'), tMin = $('torMin'), tMax = $('torMax'), bT = null, tT = null,
+        N = 0;
+    if (Native && Native.torchLevels) { try { N = Native.torchLevels(); } catch (e) { N = 0; } }
+    function pct(v) { return Math.round(v * 100); }
+    function showB() { $('briMinVal').textContent = bMin.value + '%'; $('briMaxVal').textContent = bMax.value + '%'; }
+    function lvl(v) { return +v === 0 ? 'off' : 'level ' + v + ' of ' + N + ' (' + Math.round(v / N * 100) + '%)'; }
+    function showT() { $('torMinVal').textContent = lvl(tMin.value); $('torMaxVal').textContent = lvl(tMax.value); }
+    bMin.value = Math.max(1, pct(S.briMin || 0)); bMax.value = Math.max(1, pct(S.briMax === undefined ? 1 : S.briMax)); showB();
+    function previewB(v) {
+      if (!Native || !Native.setBrightness) return;
+      Native.setBrightness(v / 100);
+      clearTimeout(bT); bT = setTimeout(function () { if (Native.resetBrightness) Native.resetBrightness(); }, 3000);
+    }
+    function saveB() { S.briMin = (+bMin.value) / 100; S.briMax = (+bMax.value) / 100; persistSettings(); }
+    bMin.oninput = function () { if (+bMin.value > +bMax.value) bMax.value = bMin.value; showB(); previewB(+bMin.value); };
+    bMax.oninput = function () { if (+bMax.value < +bMin.value) bMin.value = bMax.value; showB(); previewB(+bMax.value); };
+    bMin.onchange = bMax.onchange = saveB;
+    if (N > 1) {
+      tMin.max = N; tMax.max = N;
+      tMin.value = Math.min(N, S.torchMin === undefined ? 1 : S.torchMin);
+      tMax.value = (!S.torchMax || S.torchMax > N) ? N : Math.max(1, S.torchMax);
+      if (+tMax.value < +tMin.value) tMax.value = tMin.value;
+      showT();
+      $('torRangeHint').textContent = 'This phone\u2019s torch has ' + N + ' brightness levels, so the lowest it can go is level 1. Pick \u201Coff\u201D for 0% if you want it dark at the start.';
+      var preview = function (v) {
+        if (!Native.setTorchLevel) return;
+        Native.setTorchLevel(+v);
+        clearTimeout(tT); tT = setTimeout(function () { Native.setTorchLevel(0); }, 3000);
+      };
+      tMin.oninput = function () { if (+tMin.value > +tMax.value) tMax.value = tMin.value; showT(); preview(tMin.value); };
+      tMax.oninput = function () { if (+tMax.value < +tMin.value) tMin.value = tMax.value; showT(); preview(tMax.value); };
+      tMin.onchange = tMax.onchange = function () { S.torchMin = +tMin.value; S.torchMax = +tMax.value >= N ? 0 : +tMax.value; persistSettings(); };
+    } else {
+      $('torchRange').hidden = N === 0 && !!Native ? true : false;
+      tMin.disabled = tMax.disabled = true;
+      $('torRangeHint').textContent = N === 1 ? 'This phone\u2019s torch has no brightness levels (on/off only), so there is nothing to set.' : (Native ? 'No torch found on this phone.' : 'The torch works in the Android app only.');
+      $('torMinVal').textContent = $('torMaxVal').textContent = '';
+    }
+  })();
+
   /* ---- wake-up extras: torch and stats display ---- */
   (function () {
     var tOn = $('torchOn'), hint = $('torchHint'), sOn = $('showStats'), n = 0;

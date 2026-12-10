@@ -118,7 +118,7 @@
   function renderBirds() {
     var st = root.SW_BIRDS.refresh(), n = st.files.length, total = root.SW_BIRDS.sources.length, txt;
     if (!st.native) txt = 'Downloading bird calls works in the Android app only.';
-    else if (st.busy) txt = 'Downloading\u2026 ' + st.percent + '%' + (st.current ? ' (' + st.current + ')' : '');
+    else if (st.busy) txt = 'Downloading… ' + st.percent + '%' + (st.current ? ' (' + st.current + ')' : '');
     else if (n === 0) txt = 'No bird calls on this phone yet. They download by themselves when you open the app with internet.';
     else txt = n + ' of ' + total + ' calls ready.' + (root.SW_BIRD_FILES.length ? ' Real birds is available.' : ' All are switched off below, so Real birds is unavailable.');
     if (st.error && !st.busy) txt += ' Problem: ' + st.error;
@@ -179,6 +179,22 @@
     if (st0.native && !st0.busy && st0.files.length < root.SW_BIRDS.sources.length && !S.birdsNoAuto) {
       setTimeout(function () { var s2 = root.SW_BIRDS.status(); if (!s2.busy) { root.SW_BIRDS.download(); renderBirds(); } }, 2500);
     }
+  })();
+
+  /* ---- preview of the alarm tone (about 12 s, at a moderate level) ---- */
+  (function () {
+    var btn = $('alarmTry'), msg = $('alarmTryMsg'), pl = root.SW_ALARM ? new root.SW_ALARM.Player() : null, res = null, tm = null;
+    if (!btn) return;
+    if (!pl) { btn.disabled = true; msg.textContent = 'Not available here.'; return; }
+    function stop() { clearTimeout(tm); pl.stop(); btn.textContent = 'Hear the alarm tone'; msg.textContent = ''; }
+    function go() { if (!pl.start(res, 0.15, 0.4, 10)) { msg.textContent = 'Could not play it.'; return; } btn.textContent = 'Stop'; msg.textContent = 'Playing, quieter than the real thing. Stops by itself.'; tm = setTimeout(stop, 14000); }
+    btn.onclick = function () {
+      if (pl.on) { stop(); return; }
+      stopPreview();
+      if (res) { go(); return; }
+      btn.disabled = true; msg.textContent = 'Preparing…';
+      root.SW_ALARM.renderAsync(root.SW_ALARM.SR, function (r) { btn.disabled = false; res = r; if (!r) { msg.textContent = 'Could not prepare it.'; return; } go(); });
+    };
   })();
 
   /* ---- what 0% and 100% mean for the screen and the torch ---- */

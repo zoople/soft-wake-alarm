@@ -25,11 +25,15 @@
 
   var state = {
     ended: null, shift: false, shiftTimer: null, level: 0, sound: null, station: null,
-    stationState: null, codeOpen: false, code: '', launch: L
+    stationState: null, codeOpen: false, code: '', launch: L,
+    duck: 1, alarmOn: false, alarmTries: 0, t0: Date.now()
   };
   var engine = new SW_AUDIO.Engine();
   var radio = new SW_AUDIO.StationPlayer();
   var birdsReal = new SW_AUDIO.RealBirds();
+  var alarmPlayer = root.SW_ALARM ? new SW_ALARM.Player() : null, alarmRes = null;
+  /* the alarm tone is drawn into a buffer a little after the page opens, one bar at a time, so nothing stalls */
+  if (root.SW_ALARM) setTimeout(function () { SW_ALARM.renderAsync(SW_ALARM.SR, function (r) { alarmRes = r; }); }, 2500);
 
   /* ---- bookkeeping: mark this occurrence fired, drop a one-off alarm, queue the following ones ---- */
   (function bookkeeping() {
@@ -140,8 +144,8 @@
     var v = SW.volumeFor(f), br = SW.brightnessFor(f, S.briMin, S.briMax);
     state.level = v; state.brightness = br;
     if (Native) { Native.setBrightness(br); } else { dim.style.opacity = String(1 - br); }
-    if (state.shift || L.hard) engine.setLevel(v, true); // ordinary ramp runs on the audio thread (see rampTo below)
-    radio.setLevel(v);
+    if (state.shift || L.hard) engine.setLevel(v * state.duck, true); // ordinary ramp runs on the audio thread (see rampTo below)
+    radio.setLevel(v * state.duck);
     $('mVol').style.width = Math.round(f * 100) + '%'; $('mVolT').textContent = Math.round(f * 100) + '%';
     $('mBri').style.width = Math.round(br * 100) + '%'; $('mBriT').textContent = Math.round(br * 100) + '%';
     /* torch: ramps with the screen brightness. In radio mode (Shift) the person is awake, so it goes off. */
@@ -154,8 +158,30 @@
       if (torchMax > 1) { $('mTor').style.width = Math.round(tl / torchMax * 100) + '%'; $('mTorT').textContent = Math.round(tl / torchMax * 100) + '%'; }
       else { $('mTor').style.width = tl ? '100%' : '0%'; $('mTorT').textContent = tl ? 'On' : 'Off'; }
     }
-    var hideM = S.showStats === false || f >= 1 || state.shift; $('meters').hidden = hideM; doc.body.className = (hideM ? 'nometers' : '') + (torchMax > 0 ? ' torch' : ''); // optional; not needed once at 100% or in radio mode
-    birdsReal.setLevel(v);
+    var hideM = S.showStats === false || f >= 1 || state.shift; $('meters').hidden = hideM; doc.body.className = (hideM ? 'nometers' : '') + (torchMax > 0 ? ' torch' : '') + (state.alarmOn ? ' timeup' : ''); // optional; not needed once at 100% or in radio mode
+    birdsReal.setLevel(v * state.duck);
+    if (f >= 1 && !state.shift && !state.alarmOn) startAlarm();
+    if (state.alarmOn) $('timeUp').textContent = '\u23F0 ' + SW.clockText(Date.now()) + ' \u00B7 Time to get up';
+  }
+  /* At the alarm time a rising alarm tone starts on top of whatever is playing (music ducks) and keeps going until Shift is tapped. */
+  function startAlarm() {
+    if (state.alarmOn || state.ended || !alarmPlayer || state.alarmTries >= 6) return;
+    if (!alarmRes) {
+      if (Date.now() - state.t0 < 7000) return; // still drawing it; try again on the next tick
+      try { alarmRes = SW_ALARM.render(SW_ALARM.SR); } catch (e) { state.alarmTries = 99; return; }
+    }
+    state.alarmTries++;
+    if (!alarmPlayer.start(alarmRes, 0.2, 0.65, 45)) return;
+    state.alarmOn = true; state.duck = 0.35;
+    if (engine.ctx) engine.setLevel(state.duck, true);
+    $('timeUp').hidden = false;
+  }
+  function stopAlarm() {
+    if (alarmPlayer) alarmPlayer.stop();
+    if (!state.alarmOn) return;
+    state.alarmOn = false; state.duck = 1;
+    $('timeUp').hidden = true;
+    if (engine.ctx) engine.setLevel(1, true);
   }
   if (Native) Native.maxVolume();
   state.level = SW.volumeFor(SW.rampFraction(Date.now(), L.start, L.end, L.hard));
@@ -166,7 +192,7 @@
   /* ---- ending ---- */
   function stopAll() {
     clearInterval(rampTimer); clearInterval(quoteTimer); clearTimeout(state.shiftTimer);
-    engine.stop(); radio.stop(); birdsReal.stop();
+    engine.stop(); radio.stop(); birdsReal.stop(); if (alarmPlayer) alarmPlayer.stop();
     if (torchMax > 0) Native.setTorch(0);
   }
   function finish(kind, text) {
@@ -182,6 +208,7 @@
   /* ---- Shift ---- */
   function showOffAt() { var el = $('offAt'); el.textContent = 'Turns off at ' + SW.clockText(state.offAt); el.hidden = false; }
   function openShift() {
+    stopAlarm(); // you are up: the alarm tone stops, the music carries on
     if (!state.shift) { // the 1-hour countdown starts on first Shift
       state.shift = true;
       state.shiftTimer = setTimeout(function () { finish('shift-timeout', 'Good morning'); }, S.shiftMaxMin * 60000);
@@ -287,5 +314,5 @@
   $('btnSnooze').onclick = openCode;
   $('btnCodeBack').onclick = function () { state.codeOpen = false; $('ovCode').hidden = true; };
 
-  root.SW_WAKE = { state: state, finish: finish, tick: tick, engine: engine, radio: radio, settings: S };
+  root.SW_WAKE = { alarm: alarmPlayer, state: state, finish: finish, tick: tick, engine: engine, radio: radio, settings: S };
 })(window);

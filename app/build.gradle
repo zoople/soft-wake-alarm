@@ -11,8 +11,8 @@ android {
         minSdk 26
         targetSdk 34
         // Keep in sync with APP_VERSION in app/src/main/assets/www/js/core.js
-        versionCode 14
-        versionName '0.9.0'
+        versionCode 15
+        versionName '0.10.0'
     }
 
     signingConfigs {

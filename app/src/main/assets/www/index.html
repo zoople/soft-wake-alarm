@@ -59,6 +59,10 @@
       </select>
       <label class="opt"><input type="radio" name="sound" value="random"> Random (a different one each morning)</label>
       <p class="hint">Random picks from birds, real birds, the radio station and the generated tunes. If the station can’t be reached, or no bird calls are downloaded, a generated sound plays instead.</p>
+      <h3>Alarm tone</h3>
+      <ul class="hint" style="padding-left:18px"><li>At the alarm time a rising alarm tone always starts on top of your sound.</li><li>It keeps going, getting louder, until you tap Shift.</li><li>Your music gets quieter while it plays.</li></ul>
+      <div class="row"><button id="alarmTry" type="button">Hear the alarm tone</button></div>
+      <p id="alarmTryMsg" class="hint"></p>
       <div class="row"><button id="previewSound" type="button">Preview sound</button><button id="stopPreview" type="button" class="ghost">Stop</button></div>
     </fieldset>
   </section>
@@ -166,6 +170,7 @@
 <script src="js/stations.js"></script>
 <script src="js/birds.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/alarm.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

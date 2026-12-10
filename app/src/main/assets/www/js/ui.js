@@ -181,13 +181,25 @@
     }
   })();
 
-  /* ---- preview of the alarm tone (about 12 s, at a moderate level) ---- */
+  /* ---- alarm tone: how loud the music is under it, and a preview of both together ---- */
   (function () {
-    var btn = $('alarmTry'), msg = $('alarmTryMsg'), pl = root.SW_ALARM ? new root.SW_ALARM.Player() : null, res = null, tm = null;
+    var btn = $('alarmTry'), msg = $('alarmTryMsg'), pl = root.SW_ALARM ? new root.SW_ALARM.Player() : null, res = null, tm = null,
+        sl = $('alarmMusic'), val = $('alarmMusicVal'), LABEL = 'Hear the alarm with music';
     if (!btn) return;
+    function lvl() { var p = Math.max(0, Math.min(100, +sl.value)) / 100; return p * p; } // same squared scale as the wake screen
+    sl.value = typeof S.alarmMusic === 'number' ? S.alarmMusic : 35;
+    function show() { val.textContent = sl.value + '%'; }
+    show();
+    sl.oninput = function () { show(); if (pl && pl.on) pEngine.setLevel(lvl(), true); };
+    sl.onchange = function () { S.alarmMusic = +sl.value; persistSettings(); };
     if (!pl) { btn.disabled = true; msg.textContent = 'Not available here.'; return; }
-    function stop() { clearTimeout(tm); pl.stop(); btn.textContent = 'Hear the alarm tone'; msg.textContent = ''; }
-    function go() { if (!pl.start(res, 0.15, 0.4, 10)) { msg.textContent = 'Could not play it.'; return; } btn.textContent = 'Stop'; msg.textContent = 'Playing, quieter than the real thing. Stops by itself.'; tm = setTimeout(stop, 14000); }
+    function stop() { clearTimeout(tm); pl.stop(); pEngine.stop(); btn.textContent = LABEL; msg.textContent = ''; }
+    function go() {
+      pEngine.stop();
+      pEngine.start('birds', lvl());
+      if (!pl.start(res, 0.2, 0.65, 8)) { pEngine.stop(); msg.textContent = 'Could not play it.'; return; }
+      btn.textContent = 'Stop'; msg.textContent = 'Playing at the real levels (birds under the alarm). Drag the music slider to change it. Stops by itself.'; tm = setTimeout(stop, 20000);
+    }
     btn.onclick = function () {
       if (pl.on) { stop(); return; }
       stopPreview();

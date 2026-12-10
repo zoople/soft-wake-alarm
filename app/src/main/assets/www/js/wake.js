@@ -26,7 +26,7 @@
   var state = {
     ended: null, shift: false, shiftTimer: null, level: 0, sound: null, station: null,
     stationState: null, codeOpen: false, code: '', launch: L,
-    duck: 1, alarmOn: false, alarmTries: 0, t0: Date.now()
+    duck: 1, vol: 1, alarmOn: false, alarmTries: 0, t0: Date.now()
   };
   var engine = new SW_AUDIO.Engine();
   var radio = new SW_AUDIO.StationPlayer();
@@ -138,14 +138,23 @@
   /* ---- ramp ---- */
   var torchMax = (S.torch && Native && Native.torchLevels) ? Native.torchLevels() : 0; // 0 = off / no torch on this phone
   var dim = $('dim');
+  /* Output level for the music/radio/birds: ramp level x duck while the alarm tone plays x the Shift volume slider. */
+  function pctLevel(p) { p = Math.max(0, Math.min(100, p)); return (p / 100) * (p / 100); } // squared: finer control at the quiet end
+  state.vol = pctLevel(typeof S.shiftVol === 'number' ? S.shiftVol : 100);
+  function out(v) { return v * state.duck * (state.shift ? state.vol : 1); }
+  function applyLevels() {
+    var v = SW.volumeFor(state.shift ? 1 : SW.rampFraction(Date.now(), L.start, L.end, L.hard));
+    radio.setLevel(out(v)); birdsReal.setLevel(out(v));
+    if (engine.ctx && (state.shift || L.hard || state.alarmOn)) engine.setLevel(out(v), true);
+  }
   function tick() {
     if (state.ended) return;
     var f = state.shift ? 1 : SW.rampFraction(Date.now(), L.start, L.end, L.hard);
     var v = SW.volumeFor(f), br = SW.brightnessFor(f, S.briMin, S.briMax);
     state.level = v; state.brightness = br;
     if (Native) { Native.setBrightness(br); } else { dim.style.opacity = String(1 - br); }
-    if (state.shift || L.hard) engine.setLevel(v * state.duck, true); // ordinary ramp runs on the audio thread (see rampTo below)
-    radio.setLevel(v * state.duck);
+    if (state.shift || L.hard) engine.setLevel(out(v), true); // ordinary ramp runs on the audio thread (see rampTo below)
+    radio.setLevel(out(v));
     $('mVol').style.width = Math.round(f * 100) + '%'; $('mVolT').textContent = Math.round(f * 100) + '%';
     $('mBri').style.width = Math.round(br * 100) + '%'; $('mBriT').textContent = Math.round(br * 100) + '%';
     /* torch: ramps with the screen brightness. In radio mode (Shift) the person is awake, so it goes off. */
@@ -158,8 +167,9 @@
       if (torchMax > 1) { $('mTor').style.width = Math.round(tl / torchMax * 100) + '%'; $('mTorT').textContent = Math.round(tl / torchMax * 100) + '%'; }
       else { $('mTor').style.width = tl ? '100%' : '0%'; $('mTorT').textContent = tl ? 'On' : 'Off'; }
     }
-    var hideM = S.showStats === false || f >= 1 || state.shift; $('meters').hidden = hideM; doc.body.className = (hideM ? 'nometers' : '') + (torchMax > 0 ? ' torch' : '') + (state.alarmOn ? ' timeup' : ''); // optional; not needed once at 100% or in radio mode
-    birdsReal.setLevel(v * state.duck);
+    var hideM = S.showStats === false || f >= 1 || state.shift; $('meters').hidden = hideM; doc.body.className = (hideM ? 'nometers' : '') + (torchMax > 0 ? ' torch' : '') + (state.alarmOn || state.shift ? ' timeup' : ''); // optional; not needed once at 100% or in radio mode
+    birdsReal.setLevel(out(v));
+    $('volMain').hidden = !(state.shift && $('ovShift').hidden);
     if (f >= 1 && !state.shift && !state.alarmOn) startAlarm();
     if (state.alarmOn) $('timeUp').textContent = '\u23F0 ' + SW.clockText(Date.now()) + ' \u00B7 Time to get up';
   }
@@ -172,8 +182,9 @@
     }
     state.alarmTries++;
     if (!alarmPlayer.start(alarmRes, 0.2, 0.65, 45)) return;
-    state.alarmOn = true; state.duck = 0.35;
+    state.alarmOn = true; state.duck = pctLevel(typeof S.alarmMusic === 'number' ? S.alarmMusic : 35);
     if (engine.ctx) engine.setLevel(state.duck, true);
+    radio.setLevel(state.duck); birdsReal.setLevel(state.duck);
     $('timeUp').hidden = false;
   }
   function stopAlarm() {
@@ -181,7 +192,7 @@
     if (!state.alarmOn) return;
     state.alarmOn = false; state.duck = 1;
     $('timeUp').hidden = true;
-    if (engine.ctx) engine.setLevel(1, true);
+    if (engine.ctx) engine.setLevel(out(1), true);
   }
   if (Native) Native.maxVolume();
   state.level = SW.volumeFor(SW.rampFraction(Date.now(), L.start, L.end, L.hard));
@@ -218,6 +229,7 @@
     }
     $('shiftMsg').textContent = '';
     $('ovShift').hidden = false;
+    applyLevels();
     layoutStations();
   }
   var list = $('stationList'), buttons = {};
@@ -264,7 +276,7 @@
   function chooseStation(st) {
     var k, msg = $('shiftMsg');
     msg.textContent = 'Connecting to ' + st.name + '…';
-    radio.play(st, 1, function (s) {
+    radio.play(st, state.vol, function (s) {
       state.stationState = s;
       if (state.ended) return;
       if (s === 'playing') {
@@ -314,5 +326,18 @@
   $('btnSnooze').onclick = openCode;
   $('btnCodeBack').onclick = function () { state.codeOpen = false; $('ovCode').hidden = true; };
 
-  root.SW_WAKE = { alarm: alarmPlayer, state: state, finish: finish, tick: tick, engine: engine, radio: radio, settings: S };
+  /* ---- volume slider (Shift screen, and on the main screen once a station is playing) ---- */
+  (function () {
+    var a = $('volShift'), b = $('volMainIn'), pct = typeof S.shiftVol === 'number' ? S.shiftVol : 100, saveT = null;
+    function show() { a.value = pct; b.value = pct; $('volShiftT').textContent = pct + '%'; $('volMainT').textContent = pct + '%'; }
+    function set(v) {
+      pct = Math.max(0, Math.min(100, Math.round(+v))); state.vol = pctLevel(pct); show(); applyLevels();
+      clearTimeout(saveT); saveT = setTimeout(function () { S.shiftVol = pct; SW.saveSettings(S); }, 400);
+    }
+    a.oninput = function () { set(a.value); };
+    b.oninput = function () { set(b.value); };
+    show();
+  })();
+
+  root.SW_WAKE = { applyLevels: applyLevels, pctLevel: pctLevel, alarm: alarmPlayer, state: state, finish: finish, tick: tick, engine: engine, radio: radio, settings: S };
 })(window);

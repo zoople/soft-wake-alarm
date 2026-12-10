@@ -3,7 +3,7 @@
 A soft-wake alarm for Android. Instead of firing at the alarm time, it begins **N minutes earlier** (default 10)
 and ramps **volume and screen brightness together** from near-zero to 100%, so a dark room brightens like a sunrise.
 
-**Version 0.10.0**
+**Version 0.11.0**
 
 ## How it behaves
 
@@ -23,7 +23,8 @@ and ramps **volume and screen brightness together** from near-zero to 100%, so a
   **Brightness** bars, and in Shift a corner label shows when it will turn off.
 - Torch (optional, Android): the phone's torch ramps 0% to 100% with the screen. Phones with brightness steps (Android 13+, hardware-dependent) brighten smoothly; others only switch on at 50%. It goes off when you open Shift. Untested on a real phone*.
 - Setting to show/hide the Volume / Brightness / Torch bars (they also hide at 100% and in radio mode).
-- **Alarm tone**: at the alarm time a rising bell-fanfare alarm (about a minute long, then it loops the full-strength part) always starts on top of whatever sound you chose, whatever the setting. Music ducks to about a third. It gets louder for 45 s and keeps going until you tap **Shift** (Snooze or Ready also stop it). The wake screen shows the clock and "Time to get up". Settings has a "Hear the alarm tone" button. It is drawn into a buffer ahead of time (no live synthesis, so no crackle).
+- **Alarm tone**: at the alarm time a rising bell-fanfare alarm (about a minute long, then it loops the full-strength part) always starts on top of whatever sound you chose, whatever the setting. The music under it is set by **Music volume while the alarm plays** (Settings, default 35%; 0% silences it). It gets louder for 45 s and keeps going until you tap **Shift** (Snooze or Ready also stop it). The wake screen shows the clock and "Time to get up". Settings has a "Hear the alarm with music" button that plays both at the real levels. It is drawn into a buffer ahead of time (no live synthesis, so no crackle).
+- **Volume slider on the Shift screen** (top of the station picker, and on the main screen once a station is playing): sets the music/radio volume without touching the phone's volume. Quiet end is finer. Remembered for next time.
 - **Torch and screen range** (Settings): pick what 0% and 100% mean for the screen brightness and for the torch. Sliders run from the hardware's lowest to highest setting and preview live as you drag. The wake-up ramps between your two values. The torch has only as many steps as the phone offers, and its lowest level is never fully dim on some phones.
 - Settings: choose 2 or 3 colours for the wake-screen gradient (used when no image is chosen).
 - Shift radio picker fits any phone screen (compact rows; the list scrolls if it ever overflows).

@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
 
-  var APP_VERSION = '0.10.0'; // keep in sync with versionName in app/build.gradle
+  var APP_VERSION = '0.11.0'; // keep in sync with versionName in app/build.gradle
   var MIN = 60000;
 
   var DEFAULTS = {
@@ -12,6 +12,8 @@
     torch: false,         // ramp the phone's torch up with the wake-up (Android only)
     birdsOff: [],         // downloaded bird calls the user switched off (file names)
     birdsNoAuto: false,   // true after Delete: don't re-download automatically
+    alarmMusic: 35,       // % (0 to 100) of the music volume control while the alarm tone plays: lower = quieter music under the alarm
+    shiftVol: 100,        // % volume slider on the Shift screen (remembered)
     birdGap: 8,           // average seconds of quiet between real bird calls (1 to 60)
     briMin: 0,            // screen brightness at 0% of the ramp (fraction of the screen's range, 0.01 to 1)
     briMax: 1,            // screen brightness at 100%

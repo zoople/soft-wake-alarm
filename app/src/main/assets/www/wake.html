@@ -13,6 +13,7 @@
   <div id="dim"></div>
   <div id="offAt" hidden></div>
   <div id="timeUp" hidden></div>
+  <div id="volMain" class="vol" hidden><span>Volume</span><input id="volMainIn" type="range" min="0" max="100" step="1"><b id="volMainT">100%</b></div>
   <div id="meters">
     <div class="m"><span>Volume</span><div class="trk"><i id="mVol"></i></div><b id="mVolT">0%</b></div>
     <div class="m"><span>Brightness</span><div class="trk"><i id="mBri"></i></div><b id="mBriT">0%</b></div>
@@ -25,6 +26,7 @@
 
   <div id="ovShift" class="ov" hidden>
     <div class="panel">
+      <div class="vol"><span>Volume</span><input id="volShift" type="range" min="0" max="100" step="1"><b id="volShiftT">100%</b></div>
       <h2>Shift: pick a station</h2>
       <div id="stationList"></div>
       <div id="shiftMsg" class="msg"></div>

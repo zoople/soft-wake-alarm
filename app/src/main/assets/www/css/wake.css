@@ -6,6 +6,13 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 #offAt[hidden] { display: none; }
 #timeUp { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3; padding: 6px 16px; border-radius: 16px; background: rgba(0,0,0,.55); color: #fff; font-size: 18px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
 #timeUp[hidden] { display: none; }
+.vol { display: flex; align-items: center; gap: 10px; color: rgba(255,255,255,.95); font-size: 15px; font-weight: 600; }
+.vol input { flex: 1; min-width: 0; height: 36px; margin: 0; accent-color: #ffc857; }
+.vol b { flex: 0 0 46px; text-align: right; font-variant-numeric: tabular-nums; }
+#ovShift .vol { flex: 0 0 auto; margin: 0 0 8px; padding: 4px 6px; background: rgba(255,255,255,.08); border-radius: 12px; }
+#volMain { position: absolute; top: 8px; left: 12px; z-index: 3; width: calc(100% - 190px); max-width: 300px; min-width: 150px; padding: 2px 10px; border-radius: 14px; background: rgba(0,0,0,.55); box-sizing: border-box; }
+#volMain[hidden] { display: none; }
+#volMain span { font-size: 13px; }
 .timeup #quoteWrap { padding-top: 56px; }
 #dim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: #000; opacity: 0; pointer-events: none; }
 #quoteWrap { position: absolute; left: 0; right: 0; top: 0; bottom: 96px; display: flex; align-items: center; justify-content: center; padding: 24px; }
